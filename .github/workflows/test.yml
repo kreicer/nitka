@@ -1,0 +1,40 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: nitka
+          POSTGRES_PASSWORD: nitka
+          POSTGRES_DB: nitka_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nitka"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci && npm run check && npm run build
+        working-directory: ui
+      - run: go vet ./...
+      - run: go test ./...
+        env:
+          NITKA_TEST_DATABASE_URL: postgres://nitka:nitka@localhost:5432/nitka_test

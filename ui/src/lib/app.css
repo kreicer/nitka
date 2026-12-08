@@ -1,0 +1,499 @@
+:root {
+	--bg: #fbf6e9;
+	--fg: #1f1d1a;
+	--muted: #716b5e;
+	--line: #e3dccb;
+	--soft: #f2ecdc;
+	--accent: #b04f26;
+	--warn-bg: #f8ecd2;
+	--warn-line: #e3c07f;
+	--ins: #dff3df;
+	--del: #fbe0de;
+	--c-gray: #787774;
+	--c-brown: #9f6b53;
+	--c-orange: #d9730d;
+	--c-yellow: #c29022;
+	--c-green: #448361;
+	--c-teal: #2b8a8a;
+	--c-blue: #337ea9;
+	--c-purple: #9065b0;
+	--c-pink: #c14c8a;
+	--c-red: #d44c47;
+	--radius: 8px;
+	--font: ui-sans-serif, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+	color-scheme: light;
+}
+
+/* data-theme is set before first paint by app.html and kept by theme.svelte.ts. */
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--bg: #171615;
+	--fg: #e9e6e1;
+	--muted: #9a958d;
+	--line: #2e2c29;
+	--soft: #22201e;
+	--accent: #e08a5f;
+	--warn-bg: #2b2418;
+	--warn-line: #6b5426;
+	--ins: #1f3a22;
+	--del: #4a2321;
+	--c-gray: #9b9a97;
+	--c-brown: #ba856f;
+	--c-orange: #e0883d;
+	--c-yellow: #d4a645;
+	--c-green: #5fa37f;
+	--c-teal: #4fb0ad;
+	--c-blue: #5a9fd4;
+	--c-purple: #a983c9;
+	--c-pink: #d16fa5;
+	--c-red: #e06b66;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--fg);
+	font-family: var(--font);
+	font-size: 16px;
+	line-height: 1.6;
+	-webkit-font-smoothing: antialiased;
+}
+
+a {
+	color: inherit;
+	text-decoration-color: var(--line);
+	text-underline-offset: 3px;
+}
+
+a:hover {
+	text-decoration-color: var(--accent);
+}
+
+button,
+a.button {
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: 0.35rem 0.8rem;
+	cursor: pointer;
+	text-decoration: none;
+}
+
+button:hover,
+a.button:hover {
+	background: var(--soft);
+}
+
+button:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+button.primary {
+	background: var(--fg);
+	color: var(--bg);
+	border-color: var(--fg);
+}
+
+input,
+select {
+	font: inherit;
+	color: inherit;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: 0.5rem 0.7rem;
+}
+
+/* The native control ignores padding and radius on macOS; the caret is drawn
+   with gradients so it follows the theme colors. */
+select {
+	appearance: none;
+	padding: 0.35rem 1.7rem 0.35rem 0.7rem;
+	background-image:
+		linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+		linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+	background-position:
+		calc(100% - 0.95rem) 55%,
+		calc(100% - 0.65rem) 55%;
+	background-size: 0.3rem 0.3rem;
+	background-repeat: no-repeat;
+	cursor: pointer;
+}
+
+select:hover {
+	background-color: var(--soft);
+}
+
+input[aria-invalid='true'] {
+	border-color: var(--accent);
+}
+
+input:focus,
+select:focus,
+button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.muted {
+	color: var(--muted);
+}
+
+textarea {
+	font: inherit;
+	color: inherit;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: 0.5rem 0.7rem;
+}
+
+/* Settings-style forms: a narrow column of labelled fields. */
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: 1.2rem;
+	max-width: 26rem;
+}
+
+.form label,
+.form .label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	font-size: 0.9rem;
+}
+
+.form p {
+	margin: 0;
+}
+
+.form textarea:focus {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.form .error {
+	color: var(--accent);
+	font-size: 0.85rem;
+}
+
+/* A field with its action (save, create) inside on the right. */
+.inline {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+}
+
+.inline > input {
+	padding-right: 2.4rem;
+}
+
+.inline > textarea {
+	padding-right: 2.4rem;
+	padding-bottom: 2.2rem;
+	resize: none;
+}
+
+.inline-action {
+	position: absolute;
+	right: 0.35rem;
+	top: 50%;
+	transform: translateY(-50%);
+	display: inline-flex;
+	padding: 0.3rem;
+	border: none;
+	border-radius: 6px;
+	background: none;
+	color: var(--muted);
+}
+
+button.inline-action:hover:not(:disabled) {
+	color: var(--fg);
+	background: var(--soft);
+}
+
+.inline-action.done {
+	color: var(--accent);
+}
+
+.inline .count {
+	font-size: 0.75rem;
+	color: var(--muted);
+	pointer-events: none;
+}
+
+.badge {
+	display: inline-block;
+	font-size: 0.75rem;
+	line-height: 1.4;
+	padding: 0 0.45rem;
+	border-radius: 999px;
+	border: 1px solid var(--line);
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.badge.warn {
+	background: var(--warn-bg);
+	border-color: var(--warn-line);
+	color: var(--fg);
+}
+
+.badge.draft {
+	border-style: dashed;
+}
+
+/* Where others are in a shared draft. y-prosemirror sets a color per person
+   inline; everyone gets the accent instead, hence !important. */
+.ProseMirror-yjs-cursor {
+	position: relative;
+	margin: 0 -1px;
+	border-left: 2px solid var(--accent) !important;
+	word-break: normal;
+	pointer-events: none;
+}
+
+.ProseMirror-yjs-cursor > div {
+	position: absolute;
+	top: -1.2em;
+	left: 0;
+	background: none !important;
+	color: var(--accent);
+	opacity: 0.55;
+	font-size: 0.7rem;
+	line-height: 1;
+	font-style: normal;
+	white-space: nowrap;
+	user-select: none;
+}
+
+.ProseMirror-yjs-selection {
+	background-color: color-mix(in srgb, var(--accent) 20%, transparent) !important;
+}
+
+/* Page content rendered by the server. */
+.prose {
+	font-size: 1.05rem;
+	line-height: 1.7;
+	overflow-wrap: break-word;
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+	line-height: 1.3;
+	margin: 2rem 0 0.6rem;
+	scroll-margin-top: 4.5rem;
+}
+
+.prose h2 {
+	font-size: 1.4rem;
+}
+
+.prose h3 {
+	font-size: 1.15rem;
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.prose table,
+.prose pre,
+.prose blockquote {
+	margin: 0 0 1rem;
+}
+
+.prose a {
+	text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent);
+	text-decoration-thickness: 1.5px;
+}
+
+.prose a:hover {
+	color: var(--accent);
+	text-decoration-color: var(--accent);
+}
+
+.prose code {
+	font-family: var(--mono);
+	font-size: 0.88em;
+	background: var(--soft);
+	padding: 0.1em 0.35em;
+	border-radius: 4px;
+}
+
+.prose pre {
+	background: var(--soft);
+	padding: 0.9rem 1rem;
+	border-radius: var(--radius);
+	overflow-x: auto;
+}
+
+.prose pre code {
+	background: none;
+	padding: 0;
+}
+
+.prose blockquote {
+	border-left: 3px solid var(--line);
+	padding-left: 1rem;
+	color: var(--muted);
+}
+
+.prose table {
+	border-collapse: collapse;
+	display: block;
+	overflow-x: auto;
+}
+
+.prose th,
+.prose td {
+	border: 1px solid var(--line);
+	padding: 0.35rem 0.7rem;
+}
+
+.prose img {
+	max-width: 100%;
+	height: auto;
+	border-radius: 6px;
+}
+
+.prose img.ProseMirror-selectednode {
+	outline: 2px solid var(--accent);
+}
+
+.prose img[src$='#w=25'] {
+	width: 25%;
+}
+
+.prose img[src$='#w=50'] {
+	width: 50%;
+}
+
+.prose img[src$='#w=75'] {
+	width: 75%;
+}
+
+.prose img[src$='#w=100'] {
+	width: 100%;
+}
+
+/* A link to an attachment is a link with a paperclip. */
+.prose a[href^='/files/'] {
+	white-space: nowrap;
+}
+
+.prose a[href^='/files/']::before {
+	content: '';
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	margin-right: 0.15em;
+	vertical-align: -0.12em;
+	background: currentColor;
+	mask: url(/icons/ph/paperclip.svg) center / contain no-repeat;
+}
+
+.prose a[href^='/files/'].ProseMirror-selectednode {
+	outline: 2px solid var(--accent);
+	border-radius: 3px;
+}
+
+.prose hr {
+	border: none;
+	border-top: 1px solid var(--line);
+	margin: 2rem 0;
+}
+
+.prose li:has(> input[type='checkbox']) {
+	list-style: none;
+	margin-left: -1.3rem;
+}
+
+.diff ins {
+	background: var(--ins);
+	text-decoration: none;
+}
+
+.diff del {
+	background: var(--del);
+}
+
+.diff .gap {
+	color: var(--muted);
+}
+
+.pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	font-size: 0.85rem;
+	padding: 0.15rem 0.6rem;
+	border-radius: 999px;
+	background: var(--soft);
+	border: 1px solid transparent;
+}
+
+/* Floating bar at the bottom of the page while editing. */
+.bar {
+	position: fixed;
+	z-index: 8;
+	bottom: 1rem;
+	left: 50%;
+	transform: translateX(-50%);
+	width: min(760px, calc(100vw - 2rem));
+	display: flex;
+	align-items: center;
+	padding: 0.3rem 0.4rem;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	box-shadow: 0 8px 28px rgb(0 0 0 / 0.14);
+}
+
+.bar > * {
+	flex: 1;
+}
+
+.save-area {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	margin-left: auto;
+	padding-left: 0.5rem;
+	font-size: 0.85rem;
+}
+
+.save-area button {
+	padding: 0.25rem 0.75rem;
+}
+
+.save-area .draft {
+	display: inline-flex;
+}
+
+.save-area .draft.failed {
+	color: var(--accent);
+}
+
+a.pill {
+	text-decoration: none;
+	color: inherit;
+}
+
+.pill.empty {
+	background: none;
+	border: 1px dashed var(--line);
+	color: var(--muted);
+}

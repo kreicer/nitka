@@ -1,0 +1,80 @@
+# Нитка with PostgreSQL and Caddy. See README.md for install, update and backups.
+# The name keeps it apart from compose.dev.yaml, whose project is "nitka".
+name: nitka-wiki
+
+services:
+  # Makes the database password once and prepares the backups folder.
+  init:
+    image: alpine:3.23
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        if [ ! -s /secrets/db_password ]; then
+          head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > /secrets/db_password
+        fi
+        chmod 444 /secrets/db_password
+        chown 1000:1000 /backups
+        chmod 700 /backups
+    volumes:
+      - secrets:/secrets
+      - ./backups:/backups
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nitka
+      POSTGRES_DB: nitka
+      POSTGRES_PASSWORD_FILE: /secrets/db_password
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - secrets:/secrets:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "nitka", "-d", "nitka"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  nitka:
+    image: ghcr.io/kreicer/nitka:${NITKA_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      NITKA_DATABASE_URL: postgres://nitka@postgres:5432/nitka
+      NITKA_DATABASE_PASSWORD_FILE: /secrets/db_password
+      NITKA_URL: ${NITKA_URL:-http://localhost}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - data:/var/lib/nitka/data
+      - ./backups:/var/lib/nitka/backups
+      - secrets:/secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      NITKA_URL: ${NITKA_URL:-http://localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - nitka
+
+volumes:
+  pgdata:
+  data:
+  secrets:
+  caddy_config:
+  caddy_data:
