@@ -1,4 +1,4 @@
-# Нитка with PostgreSQL and Caddy. See README.md for install, update and backups.
+# Nitka with PostgreSQL and Caddy. See README.md for install, update and backups.
 # The name keeps it apart from compose.dev.yaml, whose project is "nitka".
 name: nitka-wiki
 
