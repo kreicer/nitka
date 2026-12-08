@@ -1,29 +1,29 @@
-# Нитка
+# Nitka
 
-Лёгкая командная вики поверх git: страницы знают, на что опираются, и помечаются
-«возможно, устарела», когда опорные страницы меняются.
+A lightweight team wiki on top of git. Pages know which pages they rely on and are
+marked "possibly outdated" when those pages change.
 
-## Установка
+## Install
 
-Нужен сервер с Docker и Docker Compose, свободными портами 80 и 443 и доменом,
-который указывает на этот сервер.
+You need a server with Docker and Docker Compose, free ports 80 and 443, and a
+domain that points at the server.
 
 ```sh
 git clone https://github.com/kreicer/nitka.git && cd nitka
-cp .env.example .env              # впишите NITKA_URL=https://wiki.example.com
+cp .env.example .env              # set NITKA_URL=https://wiki.example.com
 docker compose up -d
 ```
 
-Caddy сам получит сертификат для домена. Пароль базы данных создаётся при первом
-запуске и нигде не нужен вручную.
+Caddy gets a certificate for the domain by itself. The database password is
+generated on the first start; you never need it by hand.
 
-Сразу откройте адрес вики: **первый, кто зарегистрируется, становится
-администратором**. Остальных администратор приглашает в «Manage → Users».
+Open the wiki right away: **the first person to sign up becomes the admin**. The
+admin invites everyone else in Manage → Users.
 
-Попробовать на своей машине можно без домена: оставьте `NITKA_URL=http://localhost`
-и откройте <http://localhost>.
+To try it on your own machine without a domain, keep `NITKA_URL=http://localhost`
+and open <http://localhost>.
 
-## Обновление
+## Update
 
 ```sh
 git pull
@@ -31,30 +31,30 @@ docker compose pull
 docker compose up -d
 ```
 
-Схема базы обновляется сама при запуске. Чтобы не получать новые версии сами
-собой, впишите в `.env` конкретную, например `NITKA_VERSION=0.1`. Что изменилось —
-в [выпусках](https://github.com/kreicer/nitka/releases).
+The database schema is updated on start. To stay on one version, set it in `.env`,
+for example `NITKA_VERSION=0.1`. See [releases](https://github.com/kreicer/nitka/releases)
+for what changed.
 
-## Резервные копии
+## Backups
 
-Нитка сама делает копию каждую ночь в 03:00 и хранит последние 7; расписание и
-число копий меняются в «Manage → Backups». Время — по `TZ` из `.env`.
+Nitka makes a backup every night at 03:00 and keeps the last 7; the schedule and
+how many to keep are in Manage → Backups. The time zone is `TZ` in `.env`.
 
-Копии лежат в папке `backups/` рядом с `compose.yaml`. Одна копия — один файл
-`nitka-ДАТА-ВРЕМЯ.tar.gz`: база, история git, вложения (если они не во внешнем S3)
-и ключ, которым зашифрованы сохранённые токены. Поэтому:
+Backups are in the `backups/` folder next to `compose.yaml`. Each backup is one file,
+`nitka-DATE-TIME.tar.gz`, with the database, the git history, attachments (unless
+they are in an external S3) and the key that encrypts saved tokens. So:
 
-- уносите копии с сервера (rsync, restic, облачный диск) — копия на том же диске
-  не спасёт от потери диска;
-- храните их как пароли: с копией можно прочитать всю вики и токены.
+- copy backups off the server (rsync, restic, cloud storage): a backup on the same
+  disk does not survive losing the disk;
+- keep them like passwords: a backup lets anyone read the whole wiki and the tokens.
 
-Сделать копию сейчас:
+Make a backup now:
 
 ```sh
 docker compose exec nitka nitka backup
 ```
 
-Восстановить (вики заменяется целиком):
+Restore (replaces the whole wiki):
 
 ```sh
 docker compose stop nitka
@@ -62,37 +62,37 @@ docker compose run --rm nitka restore -force /var/lib/nitka/backups/nitka-202612
 docker compose start nitka
 ```
 
-Перенос на другой сервер: установите Нитку там, как описано выше, но не
-регистрируйтесь; положите архив в `backups/` и выполните те же три команды
-(`-force` не нужен, пока в вики нет пользователей).
+To move to another server, install Nitka there as above but do not sign up; put the
+archive into `backups/` and run the same three commands (`-force` is not needed
+while the wiki has no users).
 
-## Вложения во внешнем S3
+## Attachments in an external S3
 
-По умолчанию вложения хранятся на диске сервера. Перенести их в S3 (AWS, MinIO,
-Yandex Object Storage и любое совместимое) можно в «Manage → Storage»: Нитка
-проверит доступ, перенесёт файлы и переключится сама. Такие файлы в резервную
-копию не попадают — версии и копии в этом случае настраиваются в самом S3.
+Attachments are stored on the server's disk by default. To move them to S3 (AWS,
+MinIO, Yandex Object Storage or any compatible service), use Manage → Storage: Nitka
+checks access, copies the files and switches over. Such files are not included in
+backups; set up versioning and copies in the S3 itself.
 
-## Отправка в git
+## Pushing to git
 
-В «Manage → Git» можно указать внешний репозиторий (GitHub, GitLab, свой
-сервер): Нитка будет отправлять туда каждое изменение. Это и запасная копия
-истории, и способ читать вики обычными инструментами git.
+In Manage → Git you can set an external repository (GitHub, GitLab, your own
+server), and Nitka pushes every change there. It is a spare copy of the history and
+a way to read the wiki with ordinary git tools.
 
-## Забыли пароль администратора
+## Forgot the admin password
 
 ```sh
 docker compose exec nitka nitka admin reset-password admin
 ```
 
-Команда напечатает одноразовую ссылку, она действует 24 часа.
+It prints a one-time link that works for 24 hours.
 
-## Разработка
+## Development
 
 ```sh
-make db                       # PostgreSQL и S3 для разработки (compose.dev.yaml)
-make build                    # интерфейс и bin/nitka
+make db                       # PostgreSQL and S3 for development (compose.dev.yaml)
+make build                    # the UI and bin/nitka
 NITKA_DATABASE_URL=postgres://nitka:nitka@localhost:5433/nitka bin/nitka serve
 make test
-docker build -t ghcr.io/kreicer/nitka:dev .   # образ из исходников; NITKA_VERSION=dev в .env
+docker build -t ghcr.io/kreicer/nitka:dev .   # image from source; NITKA_VERSION=dev in .env
 ```
