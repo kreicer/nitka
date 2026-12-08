@@ -96,3 +96,9 @@ NITKA_DATABASE_URL=postgres://nitka:nitka@localhost:5433/nitka bin/nitka serve
 make test
 docker build -t ghcr.io/kreicer/nitka:dev .   # image from source; NITKA_VERSION=dev in .env
 ```
+
+## License
+
+[AGPL-3.0](LICENSE). You may run Nitka for yourself or your company, change it and
+share it; if you run a changed Nitka as a service for others, you must publish your
+changes.
