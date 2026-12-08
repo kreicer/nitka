@@ -1,0 +1,4 @@
+{$NITKA_URL:http://localhost} {
+	encode
+	reverse_proxy nitka:8080
+}

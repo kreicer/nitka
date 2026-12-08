@@ -1,0 +1,1 @@
+ALTER TABLE pages ADD COLUMN icon text NOT NULL DEFAULT '';

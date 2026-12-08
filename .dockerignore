@@ -1,0 +1,8 @@
+.git
+bin
+data
+backups
+ui/node_modules
+ui/.svelte-kit
+internal/web/dist/app
+.env

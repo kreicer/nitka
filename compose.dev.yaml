@@ -1,0 +1,35 @@
+# PostgreSQL for development and tests:
+#   docker compose -f compose.dev.yaml up -d
+#   export NITKA_DATABASE_URL=postgres://nitka:nitka@localhost:5433/nitka
+#   docker compose -f compose.dev.yaml exec postgres createdb -U nitka nitka_test
+#   NITKA_TEST_DATABASE_URL=postgres://nitka:nitka@localhost:5433/nitka_test go test ./...
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: nitka
+      POSTGRES_PASSWORD: nitka
+      POSTGRES_DB: nitka
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+  # S3 for attachments; objects are plain files in the s3data volume.
+  #   export NITKA_S3_URL=http://localhost:7070 NITKA_S3_ACCESS_KEY=nitka NITKA_S3_SECRET_KEY=nitka-dev-secret
+  versitygw:
+    image: ghcr.io/versity/versitygw:v1.11.0
+    environment:
+      ROOT_ACCESS_KEY: nitka
+      ROOT_SECRET_KEY: nitka-dev-secret
+      VGW_PORT: ":7070"
+      VGW_BACKEND: posix
+      VGW_BACKEND_ARG: /data
+    ports:
+      - "127.0.0.1:7070:7070"
+    volumes:
+      - s3data:/data
+
+volumes:
+  pgdata:
+  s3data:
