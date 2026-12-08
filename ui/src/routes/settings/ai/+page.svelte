@@ -3,6 +3,7 @@
 	import Rules from '#lib/Rules.svelte';
 	import Segmented from '#lib/Segmented.svelte';
 	import { keyNameRules, valid } from '#lib/rules.ts';
+	import { session } from '#lib/session.svelte.ts';
 	import Check from 'phosphor-svelte/lib/CheckIcon';
 	import Copy from 'phosphor-svelte/lib/CopyIcon';
 	import Plus from 'phosphor-svelte/lib/PlusIcon';
@@ -14,6 +15,13 @@
 	let copied = $state('');
 	const nr = $derived(keyNameRules(name, keys.map((k) => k.name)));
 	let client = $state<'cursor' | 'claude' | 'other'>('cursor');
+	let access = $state<'read' | 'write'>('read');
+	const mayWrite = $derived(session.user?.role !== 'reader');
+	const canWrite = $derived(mayWrite && access === 'write');
+	const accessOptions: { value: typeof access; label: string }[] = [
+		{ value: 'read', label: 'Read' },
+		{ value: 'write', label: 'Read and write' }
+	];
 
 	const url = `${location.origin}/mcp`;
 	const shown = $derived(token || '<your key>');
@@ -39,7 +47,7 @@
 		e.preventDefault();
 		error = '';
 		try {
-			const r = await post<{ key: ApiKey; token: string }>('/keys', { name });
+			const r = await post<{ key: ApiKey; token: string }>('/keys', { name, can_write: canWrite });
 			token = r.token;
 			name = '';
 			await load();
@@ -76,7 +84,7 @@
 	<ul class="keys">
 		{#each keys as k (k.id)}
 			<li>
-				<span class="kname">{k.name}</span>
+				<span class="kname">{k.name} <span class="muted small">· {k.can_write ? 'read and write' : 'read only'}</span></span>
 				<span class="muted small">created {date(k.created)} · {k.last_used ? `last used ${date(k.last_used)}` : 'never used'}</span>
 				<button class="revoke" onclick={() => revoke(k)}>Revoke</button>
 			</li>
@@ -85,11 +93,16 @@
 {/if}
 
 <form class="form" onsubmit={create}>
+	{#if mayWrite}
+		<Segmented options={accessOptions} value={access} label="Access" onchange={(v) => (access = v)} />
+	{/if}
 	<Rules
 		rules={nr}
 		touched={name !== ''}
 		below
-		note="A key lets an AI assistant such as Cursor or Claude search and read the wiki as you. It cannot change anything. Name the key after where it is used."
+		note={canWrite
+			? 'A key lets an AI assistant such as Cursor or Claude search, read and change the wiki as you. Its changes go into drafts unless you ask it to publish, and the history shows them as made by the agent. Name the key after where it is used.'
+			: 'A key lets an AI assistant such as Cursor or Claude search and read the wiki as you. It cannot change anything. Name the key after where it is used.'}
 	>
 		<span class="inline">
 			<input bind:value={name} placeholder="New key, e.g. “Cursor on laptop”" aria-label="Key name" aria-invalid={name !== '' && !valid(nr)} />

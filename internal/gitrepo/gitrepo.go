@@ -299,23 +299,25 @@ type LogEntry struct {
 	Author  string
 	Time    int64
 	Subject string
+	// Agent is the Nitka-Agent trailer: the edit came from an AI agent.
+	Agent string
 }
 
 // PathLog lists commits that changed path, following renames.
 func (r *Repo) PathLog(ctx context.Context, commit, path string) ([]LogEntry, error) {
-	out, err := r.run(ctx, nil, nil, "log", "--follow", "-z", "--format=%H%x1f%an%x1f%at%x1f%s", commit, "--", path)
+	out, err := r.run(ctx, nil, nil, "log", "--follow", "-z", "--format=%H%x1f%an%x1f%at%x1f%s%x1f%(trailers:key=Nitka-Agent,valueonly,separator=%x2C)", commit, "--", path)
 	if err != nil {
 		return nil, err
 	}
 	var res []LogEntry
 	for _, rec := range splitZ(out) {
 		f := strings.Split(strings.TrimSpace(rec), "\x1f")
-		if len(f) != 4 {
+		if len(f) != 5 {
 			continue
 		}
 		var t int64
 		fmt.Sscan(f[2], &t)
-		res = append(res, LogEntry{Hash: f[0], Author: f[1], Time: t, Subject: f[3]})
+		res = append(res, LogEntry{Hash: f[0], Author: f[1], Time: t, Subject: f[3], Agent: strings.TrimSpace(f[4])})
 	}
 	return res, nil
 }

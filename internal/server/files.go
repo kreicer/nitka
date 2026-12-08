@@ -50,70 +50,81 @@ func toJSON(f *store.File) fileJSON {
 // (URL-encoded). A cross-site form cannot set that header, which keeps this
 // non-JSON request safe from CSRF.
 func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
-	if s.blobs == nil {
-		writeError(w, http.StatusServiceUnavailable, "attachments are not set up on this server")
+	raw, err := url.PathUnescape(r.Header.Get("X-File-Name"))
+	if err != nil {
+		raw = ""
+	}
+	f, err := s.addFile(r.Context(), userOf(r), raw, r.Body)
+	var re *rejected
+	if errors.As(err, &re) {
+		writeError(w, re.status, re.msg)
 		return
 	}
-	raw, err := url.PathUnescape(r.Header.Get("X-File-Name"))
-	name := files.CleanName(raw)
-	if err != nil || name == "" {
-		writeError(w, http.StatusBadRequest, "file name is missing")
-		return
+	s.sendFile(w, f, err)
+}
+
+// rejected is an upload refused for a reason the user can fix.
+type rejected struct {
+	status int
+	msg    string
+}
+
+func (e *rejected) Error() string { return e.msg }
+
+// addFile stores an uploaded file, or returns the same one stored before.
+func (s *Server) addFile(ctx context.Context, u *store.User, rawName string, body io.Reader) (*store.File, error) {
+	if s.blobs == nil {
+		return nil, &rejected{http.StatusServiceUnavailable, "attachments are not set up on this server"}
+	}
+	name := files.CleanName(rawName)
+	if name == "" {
+		return nil, &rejected{http.StatusBadRequest, "file name is missing"}
 	}
 	t, err := files.TypeOf(name)
 	if err != nil {
-		writeError(w, http.StatusUnsupportedMediaType, "this type of file is not allowed; allowed: "+files.Allowed)
-		return
+		return nil, &rejected{http.StatusUnsupportedMediaType, "this type of file is not allowed; allowed: " + files.Allowed}
 	}
 	tmp, err := os.CreateTemp("", "nitka-upload-*")
 	if err != nil {
-		s.fail(w, err)
-		return
+		return nil, err
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
 	sum := sha256.New()
-	size, err := io.Copy(io.MultiWriter(tmp, sum), r.Body)
+	size, err := io.Copy(io.MultiWriter(tmp, sum), body)
 	var tooBig *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooBig):
-		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the file is larger than %d MB", s.maxUpload>>20))
-		return
+		return nil, &rejected{http.StatusRequestEntityTooLarge, fmt.Sprintf("the file is larger than %d MB", s.maxUpload>>20)}
 	case err != nil:
-		writeError(w, http.StatusBadRequest, "upload was interrupted")
-		return
+		return nil, &rejected{http.StatusBadRequest, "upload was interrupted"}
 	case size == 0:
-		writeError(w, http.StatusBadRequest, "the file is empty")
-		return
+		return nil, &rejected{http.StatusBadRequest, "the file is empty"}
 	}
 	if err := t.Check(tmp, size); err != nil {
-		writeError(w, http.StatusUnsupportedMediaType, err.Error())
-		return
+		return nil, &rejected{http.StatusUnsupportedMediaType, err.Error()}
 	}
-	ctx, u := r.Context(), userOf(r)
 	f := &store.File{ID: files.NewID(), Name: name, Mime: t.Mime, Size: size, SHA256: hex.EncodeToString(sum.Sum(nil))}
 	if old, err := store.FileBySHA(ctx, s.store.DB(), s.space.ID, f.SHA256); err != nil || old != nil {
-		s.sendFile(w, old, err)
-		return
+		return old, err
 	}
 	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
-		s.fail(w, err)
-		return
+		return nil, err
 	}
 	key := files.Key(s.space.ID, f.ID)
 	if err := s.blobs.Put(ctx, key, tmp, size, t.Mime); err != nil {
-		s.fail(w, err)
-		return
+		return nil, err
 	}
 	err = store.AddFile(ctx, s.store.DB(), s.space.ID, f, u.ID)
 	if errors.Is(err, store.ErrFileExists) {
 		// The same file came in a parallel request.
 		s.blobs.Delete(ctx, key)
-		f, err = store.FileBySHA(ctx, s.store.DB(), s.space.ID, f.SHA256)
-	} else if err == nil {
-		f, err = store.FileByID(ctx, s.store.DB(), s.space.ID, f.ID)
+		return store.FileBySHA(ctx, s.store.DB(), s.space.ID, f.SHA256)
 	}
-	s.sendFile(w, f, err)
+	if err != nil {
+		return nil, err
+	}
+	return store.FileByID(ctx, s.store.DB(), s.space.ID, f.ID)
 }
 
 func (s *Server) sendFile(w http.ResponseWriter, f *store.File, err error) {

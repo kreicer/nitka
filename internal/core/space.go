@@ -36,6 +36,22 @@ type Space struct {
 	AfterTechCommit func() error
 }
 
+type agentKey struct{}
+
+// ViaAgent marks the edits made with ctx as made by an AI agent on behalf of
+// the user; name is the name of the key. Their commits say so in a trailer.
+func ViaAgent(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, agentKey{}, name)
+}
+
+func agentMessage(ctx context.Context, msg string) string {
+	name, _ := ctx.Value(agentKey{}).(string)
+	if name == "" {
+		return msg
+	}
+	return msg + "\n\nNitka-Agent: " + strings.Join(strings.Fields(name), " ")
+}
+
 func UserIdentity(login string) gitrepo.Identity {
 	return gitrepo.Identity{Name: login, Email: login + "@nitka.local"}
 }
@@ -86,7 +102,10 @@ func (s *Space) readPage(ctx context.Context, commit, path string) (*page.Page, 
 
 type NewPage struct {
 	Title     string
+	Icon      string
 	Domain    string
+	Summary   string
+	Answers   []string
 	Body      string
 	DependsOn []string
 }
@@ -99,10 +118,16 @@ func (s *Space) Create(ctx context.Context, author string, np NewPage) (string, 
 	if err != nil {
 		return "", err
 	}
-	p := &page.Page{ID: page.NewID(), Title: np.Title, Author: author, Domain: np.Domain, Body: np.Body}
+	if np.Icon != "" && !iconRe.MatchString(np.Icon) {
+		return "", fmt.Errorf("%w: unknown icon %q", ErrInvalid, np.Icon)
+	}
+	p := &page.Page{ID: page.NewID(), Title: np.Title, Icon: np.Icon, Author: author, Domain: np.Domain,
+		Summary: np.Summary, Answers: np.Answers, Body: np.Body}
 	for _, dep := range np.DependsOn {
-		if _, _, err := s.Find(ctx, head, dep); err != nil {
-			return "", fmt.Errorf("dependency %s: %w", dep, err)
+		if _, _, err := s.Find(ctx, head, dep); errors.Is(err, ErrNotFound) {
+			return "", fmt.Errorf("%w: related page %s not found", ErrInvalid, dep)
+		} else if err != nil {
+			return "", err
 		}
 		p.DependsOn = append(p.DependsOn, page.Dependency{ID: dep, Reviewed: head})
 	}
@@ -191,7 +216,7 @@ func (s *Space) save(ctx context.Context, user, baseCommit string, base, ours *p
 		}
 		changes = append(changes, gitrepo.Change{Path: next.Path(), Content: next.Format()})
 
-		commit, err := s.Repo.Commit(ctx, head, changes, UserIdentity(user), msg)
+		commit, err := s.Repo.Commit(ctx, head, changes, UserIdentity(user), agentMessage(ctx, msg))
 		if errors.Is(err, gitrepo.ErrRefMoved) {
 			continue
 		}
@@ -265,7 +290,7 @@ func (s *Space) Ack(ctx context.Context, user, id, dep string) error {
 	return s.Update(ctx, user, id, "Checked against \""+name+"\"", func(base string, p *page.Page) error {
 		i := slices.IndexFunc(p.DependsOn, func(d page.Dependency) bool { return d.ID == dep })
 		if i < 0 {
-			return fmt.Errorf("page %s does not depend on %s", id, dep)
+			return fmt.Errorf("%w: page %s does not rely on %s", ErrInvalid, id, dep)
 		}
 		if _, _, err := s.Find(ctx, base, dep); errors.Is(err, ErrNotFound) {
 			p.DependsOn = slices.Delete(p.DependsOn, i, i+1)

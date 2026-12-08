@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -19,12 +21,17 @@ Every page knows which pages it relies on. When one of them changes, the page is
 When your answer relies on a page that has warnings, tell the user plainly: say which page may be outdated and why.
 Pages name their author by login; list_people tells who is who and whom to ask.`
 
+const mcpWriteInstructions = `You may also change the wiki for the user. Read a page before changing it and pass its version to update_page.
+Changes go into the draft of the page, where people review and publish them, unless the user asked you to publish.
+When a page relies on another one, list it in depends_on; when you checked a changed dependency, call mark_reviewed.
+Fill summary and answers in the page language: they help other agents find the page.`
+
 // mcpHandler serves the wiki to agents over MCP (Streamable HTTP). Every
 // request carries a personal key and is served as that user.
 func (s *Server) mcpHandler() http.Handler {
 	h := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		u := auth.TokenInfoFromContext(r.Context()).Extra["user"].(*store.User)
-		return s.mcpServer(u, baseURL(r))
+		info := auth.TokenInfoFromContext(r.Context()).Extra
+		return s.mcpServer(info["user"].(*store.User), info["apikey"].(*store.APIKey), baseURL(r))
 	}, &mcp.StreamableHTTPOptions{
 		Stateless:    true,
 		JSONResponse: true,
@@ -54,7 +61,7 @@ func (s *Server) mcpHandler() http.Handler {
 
 func (s *Server) verifyKey(ctx context.Context, token string, r *http.Request) (*auth.TokenInfo, error) {
 	hash := tokenHash(token)
-	u, space, err := store.KeyUser(ctx, s.store.DB(), hash)
+	u, k, space, err := store.KeyUser(ctx, s.store.DB(), hash)
 	if err != nil {
 		s.log.Error("mcp key check failed", "err", err)
 		return nil, errors.New("internal error")
@@ -63,7 +70,7 @@ func (s *Server) verifyKey(ctx context.Context, token string, r *http.Request) (
 		s.failed(r, "")
 		return nil, auth.ErrInvalidToken
 	}
-	return &auth.TokenInfo{UserID: u.Login, Extra: map[string]any{"user": u, "key": hash}}, nil
+	return &auth.TokenInfo{UserID: u.Login, Extra: map[string]any{"user": u, "apikey": k, "key": hash}}, nil
 }
 
 func baseURL(r *http.Request) string {
@@ -99,7 +106,38 @@ type readIn struct {
 
 type readOut struct {
 	*core.AgentPage
-	URL string `json:"url" jsonschema:"the page in the browser, for the user"`
+	URL   string    `json:"url" jsonschema:"the page in the browser, for the user"`
+	Draft *draftOut `json:"draft,omitempty" jsonschema:"unpublished changes of the page"`
+}
+
+type draftOut struct {
+	By        string    `json:"by" jsonschema:"who changed the draft last"`
+	InBrowser bool      `json:"in_browser" jsonschema:"people edit this draft in the browser: only they can change, publish or discard it"`
+	Title     string    `json:"title,omitempty"`
+	Summary   string    `json:"summary,omitempty"`
+	Answers   []string  `json:"answers,omitempty"`
+	DependsOn []string  `json:"depends_on,omitempty"`
+	Text      string    `json:"text,omitempty"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// draftOf shows an agent the draft of a page, or nil.
+func (s *Server) draftOf(ctx context.Context, id string) (*draftOut, error) {
+	db := s.store.DB()
+	d, err := store.GetDraft(ctx, db, s.space.ID, id)
+	if err != nil || d == nil {
+		return nil, err
+	}
+	seq, err := store.LastDraftSeq(ctx, db, s.space.ID, id)
+	if err != nil {
+		return nil, err
+	}
+	out := &draftOut{By: d.User, InBrowser: seq > 0, UpdatedAt: d.UpdatedAt}
+	var e core.Edit
+	if d.Content != nil && json.Unmarshal(d.Content, &e) == nil {
+		out.Title, out.Summary, out.Answers, out.DependsOn, out.Text = e.Title, e.Summary, e.Answers, e.DependsOn, e.Body
+	}
+	return out, nil
 }
 
 type outdatedOut struct {
@@ -119,8 +157,13 @@ type peopleOut struct {
 
 var readOnly = &mcp.ToolAnnotations{ReadOnlyHint: true}
 
-func (s *Server) mcpServer(u *store.User, base string) *mcp.Server {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "nitka", Title: "Nitka wiki"}, &mcp.ServerOptions{Instructions: mcpInstructions})
+func (s *Server) mcpServer(u *store.User, k *store.APIKey, base string) *mcp.Server {
+	instructions := mcpInstructions
+	canWrite := k.CanWrite && u.Role != store.RoleReader
+	if canWrite {
+		instructions += "\n" + mcpWriteInstructions
+	}
+	srv := mcp.NewServer(&mcp.Implementation{Name: "nitka", Title: "Nitka wiki"}, &mcp.ServerOptions{Instructions: instructions})
 	url := func(id string) string { return base + "/p/" + id }
 
 	mcp.AddTool(srv, &mcp.Tool{
@@ -157,7 +200,13 @@ func (s *Server) mcpServer(u *store.User, base string) *mcp.Server {
 		if err != nil {
 			return nil, readOut{}, s.toolError(err)
 		}
-		return nil, readOut{AgentPage: p, URL: url(p.ID)}, nil
+		out := readOut{AgentPage: p, URL: url(p.ID)}
+		if u.Role != store.RoleReader {
+			if out.Draft, err = s.draftOf(ctx, p.ID); err != nil {
+				return nil, readOut{}, s.toolError(err)
+			}
+		}
+		return nil, out, nil
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{
@@ -189,6 +238,9 @@ func (s *Server) mcpServer(u *store.User, base string) *mcp.Server {
 			}
 			return nil, outdatedOut{Pages: ps}, nil
 		})
+	}
+	if canWrite {
+		s.addWriteTools(srv, u, k, url)
 	}
 	return srv
 }

@@ -28,10 +28,12 @@ import (
 )
 
 const (
-	cookieName    = "nitka_session"
-	sessionTTL    = 30 * 24 * time.Hour
-	fallbackPage  = "200.html"
-	maxJSONBody   = 1 << 20
+	cookieName   = "nitka_session"
+	sessionTTL   = 30 * 24 * time.Hour
+	fallbackPage = "200.html"
+	maxJSONBody  = 1 << 20
+	// An agent may send a file of up to maxAgentFile in base64 with a request.
+	maxMCPBody    = 2 << 20
 	minPassword   = 12
 	maxPassword   = 72
 	minLoginChars = 3
@@ -144,7 +146,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, s.maxUpload)
-	} else if r.Method != http.MethodGet && r.Method != http.MethodHead && r.URL.Path != "/mcp" {
+	} else if r.URL.Path == "/mcp" {
+		r.Body = http.MaxBytesReader(w, r.Body, maxMCPBody)
+	} else if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if mt != "application/json" {
 			writeError(w, http.StatusUnsupportedMediaType, "expected application/json")

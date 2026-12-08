@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Robot from 'phosphor-svelte/lib/RobotIcon';
 	import { ApiError, get, post, type Change, type Commit } from './api';
 
 	let { id, canRestore = false, onrestored }: { id: string; canRestore?: boolean; onrestored?: () => void } = $props();
@@ -67,7 +68,9 @@
 				<div class="item">
 					<button class="row" class:on={!!ch} onclick={() => toggle(c.hash)}>
 						<span class="subject" class:muted={c.technical}>{c.subject}</span>
-						<span class="muted when">{c.author} · {when(c)}</span>
+						<span class="muted when">
+							{c.author}{#if c.agent}<span class="agent" title="Made by an AI agent with the key “{c.agent}”"><Robot size={14} /></span>{/if} · {when(c)}
+						</span>
 					</button>
 					{#if ch === 'loading'}
 						<p class="muted change">Loading…</p>
@@ -97,6 +100,12 @@
 </div>
 
 <style>
+	.agent {
+		display: inline-flex;
+		vertical-align: -2px;
+		margin-left: 0.25rem;
+	}
+
 	.history {
 		font-size: 0.9rem;
 	}

@@ -34,7 +34,8 @@ func (s *Server) listKeys(w http.ResponseWriter, r *http.Request) {
 // createKey returns the key itself only once; the server keeps its hash.
 func (s *Server) createKey(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Name string `json:"name"`
+		Name     string `json:"name"`
+		CanWrite bool   `json:"can_write"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -45,6 +46,10 @@ func (s *Server) createKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := userOf(r)
+	if in.CanWrite && u.Role == store.RoleReader {
+		writeError(w, http.StatusForbidden, "readers cannot edit, so their keys only read")
+		return
+	}
 	ks, err := store.ListKeys(r.Context(), s.store.DB(), s.space.ID, u.ID)
 	if err != nil {
 		s.fail(w, err)
@@ -66,7 +71,7 @@ func (s *Server) createKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := keyPrefix + base64.RawURLEncoding.EncodeToString(b)
-	k, err := store.CreateKey(r.Context(), s.store.DB(), s.space.ID, u.ID, name, tokenHash(token))
+	k, err := store.CreateKey(r.Context(), s.store.DB(), s.space.ID, u.ID, name, tokenHash(token), in.CanWrite)
 	if err != nil {
 		s.fail(w, err)
 		return

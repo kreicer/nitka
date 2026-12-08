@@ -58,7 +58,8 @@ function firstState(page: Edit, codec: Codec): Uint8Array {
 	doc.clientID = 0;
 	doc.transact(() => {
 		const meta = doc.getMap('meta');
-		for (const k of META) meta.set(k, page[k] ?? '');
+		const blank = emptyEdit();
+		for (const k of META) meta.set(k, page[k] ?? blank[k]);
 		prosemirrorToYXmlFragment(codec.parse(page.body), doc.getXmlFragment('prosemirror'));
 	});
 	const u = Y.encodeStateAsUpdate(doc);
@@ -124,15 +125,13 @@ export class Draft {
 			for (const u of d.updates) Y.applyUpdate(this.doc, fromB64(u), 'server');
 			this.#synced = true;
 		} else {
-			Y.applyUpdate(this.doc, firstState(src.page, this.codec), 'init');
+			// A draft without a log is one an AI agent wrote: its snapshot is the
+			// first state, built the same way in every browser.
+			Y.applyUpdate(this.doc, firstState(d?.content ?? src.page, this.codec), 'init');
 		}
 		this.#derive();
 		this.#confirmed = $state.snapshot(this.edit);
 		this.#listen();
-		if (d?.content && !d.updates.length) {
-			// A draft saved before drafts were shared: its text becomes the first change.
-			keep = { from: src.page, mine: d.content };
-		}
 		if (d && d.updates.length > COMPACT_AFTER) this.#compact();
 		return keep ? this.#apply(keep) : null;
 	}

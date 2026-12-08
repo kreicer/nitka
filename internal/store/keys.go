@@ -11,28 +11,29 @@ import (
 type APIKey struct {
 	ID       int64      `json:"id"`
 	Name     string     `json:"name"`
+	CanWrite bool       `json:"can_write"`
 	Created  time.Time  `json:"created"`
 	LastUsed *time.Time `json:"last_used"`
 }
 
-func CreateKey(ctx context.Context, db DB, space, userID int64, name, tokenHash string) (*APIKey, error) {
-	k := &APIKey{Name: name}
+func CreateKey(ctx context.Context, db DB, space, userID int64, name, tokenHash string, canWrite bool) (*APIKey, error) {
+	k := &APIKey{Name: name, CanWrite: canWrite}
 	err := db.QueryRow(ctx, `
-		INSERT INTO api_keys (space_id, user_id, name, token_hash) VALUES ($1, $2, $3, $4)
-		RETURNING id, created_at`, space, userID, name, tokenHash).Scan(&k.ID, &k.Created)
+		INSERT INTO api_keys (space_id, user_id, name, token_hash, can_write) VALUES ($1, $2, $3, $4, $5)
+		RETURNING id, created_at`, space, userID, name, tokenHash, canWrite).Scan(&k.ID, &k.Created)
 	return k, err
 }
 
 func ListKeys(ctx context.Context, db DB, space, userID int64) ([]APIKey, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, name, created_at, last_used_at FROM api_keys
+		SELECT id, name, can_write, created_at, last_used_at FROM api_keys
 		WHERE space_id = $1 AND user_id = $2 ORDER BY created_at`, space, userID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (APIKey, error) {
 		var k APIKey
-		err := r.Scan(&k.ID, &k.Name, &k.Created, &k.LastUsed)
+		err := r.Scan(&k.ID, &k.Name, &k.CanWrite, &k.Created, &k.LastUsed)
 		return k, err
 	})
 }
@@ -43,17 +44,20 @@ func DeleteKey(ctx context.Context, db DB, space, userID, id int64) (bool, error
 	return tag.RowsAffected() > 0, err
 }
 
-// KeyUser returns the member behind a key and notes that the key was used, or nil.
-func KeyUser(ctx context.Context, db DB, tokenHash string) (*User, int64, error) {
+// KeyUser returns the key and the member behind it and notes that the key was
+// used, or nil.
+func KeyUser(ctx context.Context, db DB, tokenHash string) (*User, *APIKey, int64, error) {
 	var u User
+	var k APIKey
 	var space int64
 	err := db.QueryRow(ctx, `
 		UPDATE api_keys k SET last_used_at = now()
 		FROM users u, memberships m
 		WHERE k.token_hash = $1 AND u.id = k.user_id AND m.user_id = u.id AND m.space_id = k.space_id
-		RETURNING u.id, u.login, m.role, k.space_id`, tokenHash).Scan(&u.ID, &u.Login, &u.Role, &space)
+		RETURNING u.id, u.login, m.role, k.space_id, k.id, k.name, k.can_write`, tokenHash).
+		Scan(&u.ID, &u.Login, &u.Role, &space, &k.ID, &k.Name, &k.CanWrite)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, 0, nil
+		return nil, nil, 0, nil
 	}
-	return &u, space, err
+	return &u, &k, space, err
 }

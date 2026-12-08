@@ -138,6 +138,8 @@ type Commit struct {
 	Time      int64  `json:"time"`
 	Subject   string `json:"subject"`
 	Technical bool   `json:"technical"`
+	// Agent names the key of the AI agent that made the edit for the author.
+	Agent string `json:"agent,omitempty"`
 }
 
 // History lists commits that touched a page, newest first, following renames.
@@ -163,7 +165,7 @@ func (s *Space) History(ctx context.Context, id string) ([]Commit, error) {
 		} else if err != nil {
 			return nil, err
 		}
-		res = append(res, Commit{Hash: e.Hash, Author: e.Author, Time: e.Time, Subject: e.Subject, Technical: strings.HasPrefix(e.Subject, TechPrefix)})
+		res = append(res, Commit{Hash: e.Hash, Author: e.Author, Time: e.Time, Subject: e.Subject, Technical: strings.HasPrefix(e.Subject, TechPrefix), Agent: e.Agent})
 	}
 	return res, nil
 }

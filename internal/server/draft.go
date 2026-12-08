@@ -236,7 +236,18 @@ func lockDraft(ctx context.Context, db store.DB, space int64, id, login, gen, ba
 				continue
 			}
 			return &store.Draft{Gen: created, BaseCommit: base}, nil
-		case gen == "" && d.BaseCommit == base, gen == d.Gen:
+		case gen == "" && d.BaseCommit == base:
+			// A draft an agent wrote is a snapshot without a log: a browser
+			// that does not have it yet loads it first.
+			if d.Content != nil {
+				if seq, err := store.LastDraftSeq(ctx, db, space, id); err != nil {
+					return nil, err
+				} else if seq == 0 {
+					return nil, errDraftGone
+				}
+			}
+			return d, nil
+		case gen == d.Gen:
 			return d, nil
 		default:
 			return nil, errDraftGone

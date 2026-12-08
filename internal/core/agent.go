@@ -22,6 +22,7 @@ type AgentDep struct {
 // rely on it.
 type AgentPage struct {
 	ID           string     `json:"id"`
+	Version      string     `json:"version" jsonschema:"pass it to update_page"`
 	Title        string     `json:"title"`
 	Domain       string     `json:"domain"`
 	Author       string     `json:"author"`
@@ -48,7 +49,7 @@ func (s *Space) AgentView(ctx context.Context, id string) (*AgentPage, error) {
 		return nil, err
 	}
 	res := &AgentPage{
-		ID: v.ID, Title: v.Title, Domain: v.Domain, Author: v.Author, Freshness: v.Freshness,
+		ID: v.ID, Version: v.Commit, Title: v.Title, Domain: v.Domain, Author: v.Author, Freshness: v.Freshness,
 		Summary: v.Summary, Answers: v.Answers, Text: p.Body,
 	}
 	reasons, err := s.reasons(ctx, v, true)

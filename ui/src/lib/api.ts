@@ -142,7 +142,7 @@ export type DraftSource = {
 	seq: number;
 };
 
-export type Commit = { hash: string; author: string; time: number; subject: string; technical: boolean };
+export type Commit = { hash: string; author: string; time: number; subject: string; technical: boolean; agent?: string };
 
 export type Change = { commit: string; title_before: string; title_after: string; diff_html: string; fields: string[] };
 
@@ -151,7 +151,7 @@ export type Profile = { name: string; job: string; about: string };
 export type Member = { id: number; login: string; role: Role; joined: string; pages: number } & Profile;
 export type Invite = { id: number; role: Role; created: string; expires: string };
 
-export type ApiKey = { id: number; name: string; created: string; last_used: string | null };
+export type ApiKey = { id: number; name: string; can_write: boolean; created: string; last_used: string | null };
 
 // Links to this wiki are stored as /p/<id>: they survive a move to another
 // address and are not counted as content changes.

@@ -115,6 +115,15 @@ func SetDraftContent(ctx context.Context, db DB, space int64, pageID string, con
 	return err
 }
 
+// WriteDraftContent replaces the snapshot of a draft that has no log, one an
+// AI agent writes, and notes who wrote it.
+func WriteDraftContent(ctx context.Context, db DB, space int64, pageID, login string, content json.RawMessage) error {
+	_, err := db.Exec(ctx, `
+		UPDATE drafts SET content = $4, user_id = (SELECT id FROM users WHERE login = $3), updated_at = now()
+		WHERE space_id = $1 AND page_id = $2`, space, pageID, login, content)
+	return err
+}
+
 func SetDraftBase(ctx context.Context, db DB, space int64, pageID, base string) error {
 	_, err := db.Exec(ctx, `UPDATE drafts SET base_commit = $3 WHERE space_id = $1 AND page_id = $2`, space, pageID, base)
 	return err
