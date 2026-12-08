@@ -13,7 +13,7 @@ func js(v any) string {
 func TestWebEditFlow(t *testing.T) {
 	e := newEnv(t)
 	c := e.client()
-	e.do(c, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
+	e.do(c, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`)
 
 	code, v := e.do(c, "POST", "/api/v1/pages", `{"title":"Адреса серверов","domain":"infra"}`)
 	if code != 200 {
@@ -117,7 +117,7 @@ func TestWebEditFlow(t *testing.T) {
 func TestRestoreVersion(t *testing.T) {
 	e := newEnv(t)
 	c := e.client()
-	e.do(c, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
+	e.do(c, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`)
 	_, v := e.do(c, "POST", "/api/v1/pages", `{"title":"VPN","domain":"infra"}`)
 	id := v["id"].(string)
 
@@ -131,7 +131,7 @@ func TestRestoreVersion(t *testing.T) {
 		}
 	}
 	gone := "/files/0b7c1f9e-1111-4222-8333-944455556666"
-	save("VPN", "First text.\n\n![shot](" + gone + ")\n")
+	save("VPN", "First text.\n\n![shot]("+gone+")\n")
 	save("VPN setup", "Second text.\n")
 
 	_, h := e.do(c, "GET", "/api/v1/pages/"+id+"/history", "")

@@ -17,8 +17,14 @@ docker compose up -d
 Caddy gets a certificate for the domain by itself. The database password is
 generated on the first start; you never need it by hand.
 
-Open the wiki right away: **the first person to sign up becomes the admin**. The
-admin invites everyone else in Manage → Users.
+Create the admin account with the one-time setup link from the log:
+
+```sh
+docker compose logs nitka | grep setup
+```
+
+The link changes on every start; use the last one. The admin invites everyone else
+in Manage → Users.
 
 To try it on your own machine without a domain, keep `NITKA_URL=http://localhost`
 and open <http://localhost>.

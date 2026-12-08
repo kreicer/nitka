@@ -23,7 +23,7 @@ func TestGitSettings(t *testing.T) {
 	})
 	e.h.SetBox(box)
 	admin := e.client()
-	e.do(admin, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
+	e.do(admin, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`)
 
 	code, v := e.do(admin, "GET", "/api/v1/git", "")
 	key, _ := v["public_key"].(string)
@@ -35,7 +35,7 @@ func TestGitSettings(t *testing.T) {
 	}
 
 	for body, want := range map[string]string{
-		`{"url":"/srv/wiki.git"}`: "https",
+		`{"url":"/srv/wiki.git"}`:                                         "https",
 		`{"url":"https://github.com/acme/wiki.git","token":"t"}`:          "login",
 		`{"url":"https://github.com/acme/wiki.git","username":"me"}`:      "token",
 		`{"url":"https://me:t@github.com/acme/wiki.git","username":"me"}`: "fields",

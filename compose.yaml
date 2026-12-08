@@ -47,6 +47,7 @@ services:
       NITKA_DATABASE_URL: postgres://nitka@postgres:5432/nitka
       NITKA_DATABASE_PASSWORD_FILE: /secrets/db_password
       NITKA_URL: ${NITKA_URL:-http://localhost}
+      NITKA_TRUST_PROXY: "1"
       TZ: ${TZ:-UTC}
     volumes:
       - data:/var/lib/nitka/data

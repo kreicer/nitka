@@ -42,7 +42,7 @@
 		try {
 			const [path, body] = {
 				login: ['/auth/login', { login, password }],
-				setup: ['/auth/register', { login, password }],
+				setup: ['/auth/register', { token, login, password }],
 				invite: ['/auth/invite', { token, login, password }],
 				reset: ['/auth/reset', { token, password }]
 			}[mode] as [string, object];

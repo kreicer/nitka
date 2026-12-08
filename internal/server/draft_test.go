@@ -14,7 +14,7 @@ import (
 func TestSharedDraftHTTP(t *testing.T) {
 	e := newEnv(t)
 	c := e.client()
-	e.do(c, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
+	e.do(c, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`)
 
 	_, v := e.do(c, "POST", "/api/v1/pages", `{"title":"Черновик","domain":"infra"}`)
 	id := v["id"].(string)

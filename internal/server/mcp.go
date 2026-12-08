@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -31,19 +32,38 @@ func (s *Server) mcpHandler() http.Handler {
 		// the check would reject a reverse proxy on the same host.
 		DisableLocalhostProtection: true,
 	})
-	return auth.RequireBearerToken(s.verifyKey, &auth.RequireBearerTokenOptions{AllowMissingExpiration: true})(h)
+	limited := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := auth.TokenInfoFromContext(r.Context()).Extra["key"].(string)
+		if !s.mcpRates.allow(key) {
+			w.Header().Set("Retry-After", "1")
+			http.Error(w, "too many requests", http.StatusTooManyRequests)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+	authed := auth.RequireBearerToken(s.verifyKey, &auth.RequireBearerTokenOptions{AllowMissingExpiration: true})(limited)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if d := s.ipFails.locked(s.clientIP(r)); d > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(int(d.Seconds())+1))
+			http.Error(w, "too many attempts with wrong keys", http.StatusTooManyRequests)
+			return
+		}
+		authed.ServeHTTP(w, r)
+	})
 }
 
-func (s *Server) verifyKey(ctx context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
-	u, space, err := store.KeyUser(ctx, s.store.DB(), tokenHash(token))
+func (s *Server) verifyKey(ctx context.Context, token string, r *http.Request) (*auth.TokenInfo, error) {
+	hash := tokenHash(token)
+	u, space, err := store.KeyUser(ctx, s.store.DB(), hash)
 	if err != nil {
 		s.log.Error("mcp key check failed", "err", err)
 		return nil, errors.New("internal error")
 	}
 	if u == nil || space != s.space.ID {
+		s.failed(r, "")
 		return nil, auth.ErrInvalidToken
 	}
-	return &auth.TokenInfo{UserID: u.Login, Extra: map[string]any{"user": u}}, nil
+	return &auth.TokenInfo{UserID: u.Login, Extra: map[string]any{"user": u, "key": hash}}, nil
 }
 
 func baseURL(r *http.Request) string {

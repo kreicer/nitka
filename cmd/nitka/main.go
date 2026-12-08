@@ -63,6 +63,7 @@ environment:
   NITKA_S3_ACCESS_KEY, NITKA_S3_SECRET_KEY
   NITKA_S3_BUCKET      bucket name (default nitka), created if missing
   NITKA_S3_REGION      (default us-east-1)
+  NITKA_TRUST_PROXY    set to 1 behind a reverse proxy: take client addresses from X-Forwarded-For
   NITKA_MAX_UPLOAD_MB  largest attachment in megabytes (default 25)
   NITKA_BACKUP_DIR     folder for backups (default backups)
 `
@@ -149,6 +150,7 @@ func serve(args []string) error {
 		return err
 	}
 	h.SetBox(box)
+	h.SetTrustProxy(os.Getenv("NITKA_TRUST_PROXY") != "")
 	builtin, err := builtinFiles(ctx)
 	if err != nil {
 		return err
@@ -173,6 +175,13 @@ func serve(args []string) error {
 		srv.Shutdown(shutdown)
 	}()
 	log.Info("listening", "addr", *addr, "version", version)
+	if has, err := store.HasMembers(ctx, s.Store.DB(), s.ID); err == nil && !has {
+		link := h.SetupPath()
+		if base := strings.TrimRight(os.Getenv("NITKA_URL"), "/"); base != "" {
+			link = base + link
+		}
+		log.Warn("the wiki has no admin yet: open the setup link to create one; it changes on every start", "setup", link)
+	}
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

@@ -12,7 +12,7 @@
 
 	const publicPaths = ['/login', '/setup'];
 	// One-time links open for anyone: a signed-in admin may be checking one.
-	const linkPath = /^\/(invite|reset)\//;
+	const linkPath = /^\/(invite|reset|setup)\//;
 	$effect(() => {
 		loadSession();
 	});
@@ -20,7 +20,7 @@
 	$effect(() => {
 		if (!session.loaded) return;
 		const path = page.url.pathname;
-		if (session.needsSetup && path !== '/setup') goto('/setup');
+		if (session.needsSetup && path !== '/setup' && !path.startsWith('/setup/')) goto('/setup');
 		else if (!session.needsSetup && !session.user && !publicPaths.includes(path) && !linkPath.test(path)) goto('/login');
 		else if (session.user && publicPaths.includes(path)) goto('/', { replaceState: true });
 	});

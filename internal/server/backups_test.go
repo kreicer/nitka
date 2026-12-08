@@ -18,7 +18,7 @@ func TestBackupSettingsAndRun(t *testing.T) {
 	}
 	e.h.SetBackups(t.Context(), b)
 	c := e.client()
-	e.do(c, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
+	e.do(c, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`)
 
 	// Backups are server-wide: other tests share the row, so only shapes are checked.
 	if code, v := e.do(c, "GET", "/api/v1/backups", ""); code != 200 || v["archives"] == nil || v["dir"] == "" {

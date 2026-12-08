@@ -45,7 +45,7 @@ func office(names ...string) []byte {
 func TestAttachments(t *testing.T) {
 	e := newEnv(t)
 	c := e.client()
-	e.do(c, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
+	e.do(c, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`)
 
 	for _, bad := range []struct {
 		name string

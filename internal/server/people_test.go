@@ -9,7 +9,7 @@ import (
 func TestOwnPasswordAndLogin(t *testing.T) {
 	e := newEnv(t)
 	me, other := e.client(), e.client()
-	e.do(me, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
+	e.do(me, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`)
 	e.do(other, "POST", "/api/v1/auth/login", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
 
 	if code, _ := e.do(me, "POST", "/api/v1/account/password", `{"current":"wrong-pass","password":"new-secret-42"}`); code != 400 {
@@ -51,7 +51,7 @@ func TestOwnPasswordAndLogin(t *testing.T) {
 func TestInviteRolesAuthorshipAndRemoval(t *testing.T) {
 	e := newEnv(t)
 	admin := e.client()
-	e.do(admin, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
+	e.do(admin, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`)
 
 	invite := func(role string) string {
 		code, v := e.do(admin, "POST", "/api/v1/invites", `{"role":"`+role+`"}`)

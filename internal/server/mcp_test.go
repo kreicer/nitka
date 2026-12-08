@@ -36,7 +36,7 @@ func TestMCPReadsWithKeyAndWarnsAboutOutdatedPages(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	web := e.client()
-	if code, v := e.do(web, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`); code != 200 {
+	if code, v := e.do(web, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`); code != 200 {
 		t.Fatalf("register %d %v", code, v)
 	}
 	c, err := e.space.Create(ctx, e.login, core.NewPage{Title: "Сеть", Domain: "infra", Body: "Подсеть 10.0.0.0/16.\n"})

@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -58,12 +59,26 @@ type Server struct {
 	backupCtx context.Context
 
 	hub *hub
+
+	trustProxy bool
+	loginFails *failures
+	ipFails    *failures
+	mcpRates   *rates
+	setupToken string
 }
 
 // New serves the API and the SPA from ui, a directory with the SvelteKit build
 // (fallback page 200.html). ui may be nil.
 func New(space *core.Space, st *store.Store, ui fs.FS, log *slog.Logger) (*Server, error) {
-	s := &Server{space: space, store: st, ui: ui, log: log, mux: http.NewServeMux(), hub: newHub(), openExternal: openS3}
+	setup, err := newToken()
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{
+		space: space, store: st, ui: ui, log: log, mux: http.NewServeMux(), hub: newHub(), openExternal: openS3,
+		loginFails: newFailures(loginFailures, failWindow), ipFails: newFailures(ipFailures, failWindow),
+		mcpRates: newRates(mcpRate, mcpBurst), setupToken: setup,
+	}
 	var hashes []string
 	if ui != nil {
 		if page, err := fs.ReadFile(ui, fallbackPage); err == nil {
@@ -222,6 +237,7 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 }
 
 type credentials struct {
+	Token    string `json:"token"`
 	Login    string `json:"login"`
 	Password string `json:"password"`
 }
@@ -242,9 +258,21 @@ func readCredentials(w http.ResponseWriter, r *http.Request) (*credentials, bool
 	return &c, true
 }
 
+// SetupPath is the one-time address where the first user signs up and
+// becomes the admin; it changes on every start.
+func (s *Server) SetupPath() string { return "/setup/" + s.setupToken }
+
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
+	if s.tooMany(w, r, "") {
+		return
+	}
 	c, ok := readCredentials(w, r)
 	if !ok {
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(c.Token), []byte(s.setupToken)) != 1 {
+		s.failed(r, "")
+		writeError(w, http.StatusForbidden, "open the setup link from the server log")
 		return
 	}
 	hash, ok := checkCredentials(w, c.Login, c.Password)
@@ -280,7 +308,7 @@ var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("nitka-dummy-password"), b
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	c, ok := readCredentials(w, r)
-	if !ok {
+	if !ok || s.tooMany(w, r, c.Login) {
 		return
 	}
 	u, err := store.MemberByLogin(r.Context(), s.store.DB(), s.space.ID, c.Login)
@@ -293,9 +321,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		hash = []byte(u.PasswordHash)
 	}
 	if bcrypt.CompareHashAndPassword(hash, []byte(c.Password)) != nil || u == nil {
+		s.failed(r, c.Login)
 		writeError(w, http.StatusUnauthorized, "wrong login or password")
 		return
 	}
+	s.loginFails.reset(loginKey(c.Login, s.clientIP(r)))
 	if err := s.startSession(w, r, u); err != nil {
 		s.fail(w, err)
 		return

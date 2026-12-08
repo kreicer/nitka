@@ -96,7 +96,7 @@ func TestFirstUserBecomesAdminThenRegistrationCloses(t *testing.T) {
 	if code, _ := e.do(admin, "GET", "/api/v1/pages", ""); code != 401 {
 		t.Fatalf("pages without session: %d", code)
 	}
-	code, v := e.do(admin, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
+	code, v := e.do(admin, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`)
 	if code != 200 || v["user"].(map[string]any)["role"] != "admin" {
 		t.Fatalf("register %d %v", code, v)
 	}
@@ -105,7 +105,7 @@ func TestFirstUserBecomesAdminThenRegistrationCloses(t *testing.T) {
 	}
 
 	other := e.client()
-	if code, _ := e.do(other, "POST", "/api/v1/auth/register", `{"login":"m`+e.login+`","password":"secret-pass-1"}`); code != 403 {
+	if code, _ := e.do(other, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"m`+e.login+`","password":"secret-pass-1"}`); code != 403 {
 		t.Fatalf("second register: %d", code)
 	}
 	if code, _ := e.do(other, "POST", "/api/v1/auth/login", `{"login":"`+e.login+`","password":"wrong-pass"}`); code != 401 {
@@ -165,7 +165,7 @@ func TestReadSearchAndReasons(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	c := e.client()
-	if code, v := e.do(c, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`); code != 200 {
+	if code, v := e.do(c, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`); code != 200 {
 		t.Fatalf("register %d %v", code, v)
 	}
 

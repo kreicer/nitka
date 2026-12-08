@@ -32,7 +32,7 @@ func TestMoveFilesToExternalStorageAndBack(t *testing.T) {
 		return files.Dir(external), nil
 	}
 	c := e.client()
-	e.do(c, "POST", "/api/v1/auth/register", `{"login":"`+e.login+`","password":"secret-pass-1"}`)
+	e.do(c, "POST", "/api/v1/auth/register", `{"token":"`+e.h.setupToken+`","login":"`+e.login+`","password":"secret-pass-1"}`)
 
 	var ids []string
 	for i := range 3 {
@@ -123,4 +123,4 @@ func (failing) Put(context.Context, string, io.Reader, int64, string) error {
 	return errors.New("access denied")
 }
 func (failing) Get(context.Context, string) (io.ReadSeekCloser, error) { return nil, files.ErrNotFound }
-func (failing) Delete(context.Context, string) error                  { return nil }
+func (failing) Delete(context.Context, string) error                   { return nil }
