@@ -111,7 +111,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{repo: repo, remote: remote, now: time.Now()}
+	f := &fixture{repo: repo, remote: remote, now: time.Now().Truncate(time.Microsecond)}
 	f.s = &Syncer{
 		Space: sp.ID, Repo: repo, Store: st, Box: box,
 		Git: &Git{Protocols: "file"}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
