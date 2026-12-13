@@ -7,6 +7,7 @@
 </script>
 
 <Tabs title="Manage" tabs={[
+		['/manage/general', 'General'],
 		['/manage/users', 'Users'],
 		['/manage/files', 'Files'],
 		['/manage/storage', 'Storage'],

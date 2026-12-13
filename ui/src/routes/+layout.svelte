@@ -14,6 +14,9 @@
 	const publicPaths = ['/login', '/setup'];
 	// One-time links open for anyone: a signed-in admin may be checking one.
 	const linkPath = /^\/(invite|reset|setup)\//;
+	// What a guest of a wiki open to everyone may see.
+	const guestPath = /^\/($|p\/|d\/|map$)/;
+	const guestCorner = /^\/($|p\/|d\/|map$|login$)/;
 	$effect(() => {
 		loadSession();
 	});
@@ -22,7 +25,8 @@
 		if (!session.loaded) return;
 		const path = page.url.pathname;
 		if (session.needsSetup && path !== '/setup' && !path.startsWith('/setup/')) goto('/setup');
-		else if (!session.needsSetup && !session.user && !publicPaths.includes(path) && !linkPath.test(path)) goto('/login');
+		else if (!session.needsSetup && !session.user && !publicPaths.includes(path) && !linkPath.test(path) && !(session.public && guestPath.test(path)))
+			goto('/login');
 		else if (session.user && publicPaths.includes(path)) goto('/', { replaceState: true });
 	});
 
@@ -32,7 +36,7 @@
 	$effect(() => {
 		page.url.pathname;
 		session.changes;
-		if (session.user && !gated) loadPages();
+		if ((session.user || session.public) && !gated) loadPages();
 	});
 
 	function onkeydown(e: KeyboardEvent) {
@@ -54,10 +58,11 @@
 	{#if gated}
 		<main><TwoFactorGate /></main>
 	{:else}
-		{#if session.user}
+		{@const reading = !!session.user || (session.public && guestCorner.test(page.url.pathname))}
+		{#if reading}
 			<Corner />
 		{/if}
-		<main class:signed-in={!!session.user}>
+		<main class:signed-in={reading}>
 			{@render children()}
 		</main>
 	{/if}

@@ -26,7 +26,8 @@
 	let pinned = $state(false);
 	let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
-	const user = $derived(session.user!);
+	// null for a guest of a wiki open to everyone.
+	const user = $derived(session.user);
 	const outdated = $derived(canEdit(user) ? wiki.pages.filter((p) => p.freshness === 'possibly_outdated') : []);
 	const domains = $derived([...new Set(wiki.pages.map((p) => p.domain))].sort());
 	const byDomain = $derived.by(() => {
@@ -113,16 +114,20 @@
 			<path d="M13.5 15c5 0 4.5 8.25 10.5 8.25" />
 		</svg>
 	</a>
-	<Popover bind:open={menuOpen} width="12rem">
-		{#snippet trigger()}
-			<button class="me" class:on={menuOpen} onclick={() => (menuOpen = !menuOpen)} title={user.login}>{user.login}</button>
-		{/snippet}
-		<ul>
-			<li><button onclick={() => ((menuOpen = false), goto('/settings/account'))}>Settings</button></li>
-			{#if user.role === 'admin'}<li><button onclick={() => ((menuOpen = false), goto('/manage/users'))}>Manage</button></li>{/if}
-			<li><button onclick={logout}>Log out</button></li>
-		</ul>
-	</Popover>
+	{#if user}
+		<Popover bind:open={menuOpen} width="12rem">
+			{#snippet trigger()}
+				<button class="me" class:on={menuOpen} onclick={() => (menuOpen = !menuOpen)} title={user.login}>{user.login}</button>
+			{/snippet}
+			<ul>
+				<li><button onclick={() => ((menuOpen = false), goto('/settings/account'))}>Settings</button></li>
+				{#if user.role === 'admin'}<li><button onclick={() => ((menuOpen = false), goto('/manage/users'))}>Manage</button></li>{/if}
+				<li><button onclick={logout}>Log out</button></li>
+			</ul>
+		</Popover>
+	{:else if page.url.pathname !== '/login'}
+		<a class="me" href="/login">Sign in</a>
+	{/if}
 	</span>
 	{#if canEdit(user)}
 		<span class="slot">
@@ -324,6 +329,7 @@
 		background: none;
 		color: var(--fg);
 		font-size: 0.9rem;
+		text-decoration: none;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

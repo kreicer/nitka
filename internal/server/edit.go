@@ -33,7 +33,7 @@ func (s *Server) routesEdit() {
 	s.mux.HandleFunc("GET /api/v1/pages/{id}/changes/{commit}", s.member(s.change))
 	s.mux.HandleFunc("GET /api/v1/pages/{id}/restore/{commit}", s.editor(s.planRestore))
 	s.mux.HandleFunc("POST /api/v1/pages/{id}/restore", s.editor(s.restore))
-	s.mux.HandleFunc("GET /api/v1/domains", s.member(s.domains))
+	s.mux.HandleFunc("GET /api/v1/domains", s.reader(s.domains))
 	s.mux.HandleFunc("POST /api/v1/domains", s.editor(s.setDomain))
 	s.mux.HandleFunc("POST /api/v1/domains/rename", s.editor(s.renameDomain))
 	s.routesDraft()

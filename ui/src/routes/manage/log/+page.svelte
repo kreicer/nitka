@@ -105,6 +105,8 @@
 				return `set backups: ${e.detail}`;
 			case 'backups.run':
 				return 'started a backup';
+			case 'settings.public':
+				return e.detail === 'anyone' ? 'opened the wiki to everyone' : 'closed the wiki to members only';
 			case 'log.keep':
 				return e.detail === 'forever' ? 'set the log to be kept forever' : `set the log to be kept ${e.detail} days`;
 		}

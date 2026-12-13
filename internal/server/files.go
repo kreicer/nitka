@@ -33,7 +33,7 @@ func (s *Server) routesFiles() {
 	s.mux.HandleFunc("POST /api/v1/files/{id}/delete", s.admin(s.deleteFile))
 	s.mux.HandleFunc("POST /api/v1/files/delete-orphans", s.admin(s.deleteOrphans))
 	s.mux.HandleFunc("PUT /api/v1/files/settings", s.admin(s.setFileSettings))
-	s.mux.HandleFunc("GET /files/{id}", s.member(s.serveFile))
+	s.mux.HandleFunc("GET /files/{id}", s.reader(s.serveFile))
 }
 
 type fileJSON struct {
@@ -307,9 +307,21 @@ func (s *Server) CollectFiles(ctx context.Context) error {
 	return nil
 }
 
+// serveFile gives guests only the files of published pages.
 func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	f, err := store.FileByID(ctx, s.store.DB(), s.space.ID, r.PathValue("id"))
+	ctx, id := r.Context(), r.PathValue("id")
+	if guest(r) {
+		on, err := store.FileOnPage(ctx, s.store.DB(), s.space.ID, id)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		if !on {
+			http.Error(w, "file not found", http.StatusNotFound)
+			return
+		}
+	}
+	f, err := store.FileByID(ctx, s.store.DB(), s.space.ID, id)
 	if err != nil {
 		s.fail(w, err)
 		return

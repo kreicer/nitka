@@ -95,6 +95,8 @@ export type PageView = PageRef & {
 	dependents: PageRef[];
 	commit: string;
 	draft: { user: string; updated_at: string } | null;
+	// The last edit that was not technical; time in Unix seconds.
+	updated?: { author: string; time: number } | null;
 };
 
 export type Reason = {

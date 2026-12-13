@@ -2,6 +2,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -66,6 +67,7 @@ type Server struct {
 	loginFails *failures
 	ipFails    *failures
 	mcpRates   *rates
+	guestRates *rates
 	setupToken string
 }
 
@@ -79,7 +81,7 @@ func New(space *core.Space, st *store.Store, ui fs.FS, log *slog.Logger) (*Serve
 	s := &Server{
 		space: space, store: st, ui: ui, log: log, mux: http.NewServeMux(), hub: newHub(), openExternal: openS3,
 		loginFails: newFailures(loginFailures, failWindow), ipFails: newFailures(ipFailures, failWindow),
-		mcpRates: newRates(mcpRate, mcpBurst), setupToken: setup,
+		mcpRates: newRates(mcpRate, mcpBurst), guestRates: newRates(guestRate, guestBurst), setupToken: setup,
 	}
 	var hashes []string
 	if ui != nil {
@@ -94,11 +96,11 @@ func New(space *core.Space, st *store.Store, ui fs.FS, log *slog.Logger) (*Serve
 	s.mux.HandleFunc("POST /api/v1/auth/register", s.register)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.login)
 	s.mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
-	s.mux.HandleFunc("GET /api/v1/pages", s.member(s.listPages))
-	s.mux.HandleFunc("GET /api/v1/pages/{id}", s.member(s.getPage))
-	s.mux.HandleFunc("GET /api/v1/pages/{id}/reasons", s.member(s.getReasons))
-	s.mux.HandleFunc("GET /api/v1/freshness", s.member(s.outdated))
-	s.mux.HandleFunc("GET /api/v1/search", s.member(s.search))
+	s.mux.HandleFunc("GET /api/v1/pages", s.reader(s.listPages))
+	s.mux.HandleFunc("GET /api/v1/pages/{id}", s.reader(s.getPage))
+	s.mux.HandleFunc("GET /api/v1/pages/{id}/reasons", s.reader(s.getReasons))
+	s.mux.HandleFunc("GET /api/v1/freshness", s.reader(s.outdated))
+	s.mux.HandleFunc("GET /api/v1/search", s.reader(s.search))
 	s.routesEdit()
 	s.routesKeys()
 	s.routesPeople()
@@ -108,6 +110,7 @@ func New(space *core.Space, st *store.Store, ui fs.FS, log *slog.Logger) (*Serve
 	s.routesBackups()
 	s.routesTwoFactor()
 	s.routesAudit()
+	s.routesPublic()
 	mcpH := s.mcpHandler()
 	for _, m := range []string{"GET", "POST", "DELETE"} {
 		s.mux.Handle(m+" /mcp", mcpH)
@@ -183,6 +186,9 @@ func (s *Server) serveUI(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "web UI is not built", http.StatusNotFound)
 		return
 	}
+	if head := s.pageHead(r); head != "" {
+		page = bytes.Replace(page, []byte("</head>"), []byte(head+"</head>"), 1)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Write(page)
@@ -252,7 +258,12 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	res := map[string]any{"needs_setup": !has, "user": nil}
+	open, err := s.public(r)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	res := map[string]any{"needs_setup": !has, "user": nil, "public": open}
 	if u != nil {
 		due, err := s.due(r.Context(), u)
 		if err != nil {
@@ -400,19 +411,24 @@ func tokenHash(token string) string {
 // --- pages ---
 
 func (s *Server) listPages(w http.ResponseWriter, r *http.Request) {
-	ps, err := s.space.List(r.Context(), false)
+	s.sendList(w, r, false)
+}
+
+func (s *Server) outdated(w http.ResponseWriter, r *http.Request) {
+	s.sendList(w, r, true)
+}
+
+// sendList hides from guests which pages have drafts.
+func (s *Server) sendList(w http.ResponseWriter, r *http.Request, outdated bool) {
+	ps, err := s.space.List(r.Context(), outdated)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"pages": ps})
-}
-
-func (s *Server) outdated(w http.ResponseWriter, r *http.Request) {
-	ps, err := s.space.List(r.Context(), true)
-	if err != nil {
-		s.fail(w, err)
-		return
+	if guest(r) {
+		for i := range ps {
+			ps[i].Draft = false
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"pages": ps})
 }
@@ -427,7 +443,29 @@ func (s *Server) getPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, v)
+	if guest(r) {
+		v.Draft = nil
+	}
+	cs, err := s.space.History(r.Context(), v.ID)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	type edit struct {
+		Author string `json:"author"`
+		Time   int64  `json:"time"`
+	}
+	res := struct {
+		*core.PageView
+		Updated *edit `json:"updated"`
+	}{PageView: v}
+	for _, c := range cs {
+		if !c.Technical {
+			res.Updated = &edit{c.Author, c.Time}
+			break
+		}
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *Server) getReasons(w http.ResponseWriter, r *http.Request) {
@@ -449,6 +487,11 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.fail(w, err)
 		return
+	}
+	if guest(r) {
+		for i := range hits {
+			hits[i].Draft = false
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"hits": hits})
 }

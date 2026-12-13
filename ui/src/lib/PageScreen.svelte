@@ -421,14 +421,16 @@
 				<button class="tool" title={linkCopied ? 'Link copied' : 'Copy link to this page'} aria-label="Copy link to this page" onclick={copyLink}>
 					{#if linkCopied}<Check size={18} />{:else}<LinkSimple size={18} />{/if}
 				</button>
-				<Popover bind:open={historyOpen} width="min(36rem, calc(100vw - 2rem))" align="right">
-					{#snippet trigger()}
-						<button class="tool" class:on={historyOpen} title="History" aria-label="History" aria-expanded={historyOpen} onclick={() => (historyOpen = !historyOpen)}>
-							<ClockCounterClockwise size={18} />
-						</button>
-					{/snippet}
-					<History {id} canRestore={editable} onrestored={restored} />
-				</Popover>
+				{#if session.user}
+					<Popover bind:open={historyOpen} width="min(36rem, calc(100vw - 2rem))" align="right">
+						{#snippet trigger()}
+							<button class="tool" class:on={historyOpen} title="History" aria-label="History" aria-expanded={historyOpen} onclick={() => (historyOpen = !historyOpen)}>
+								<ClockCounterClockwise size={18} />
+							</button>
+						{/snippet}
+						<History {id} canRestore={editable} onrestored={restored} />
+					</Popover>
+				{/if}
 				<Popover bind:open={infoOpen} width="min(30rem, calc(100vw - 2rem))" align="right">
 					{#snippet trigger()}
 						<button class="tool" class:on={infoOpen} title="About this page" aria-label="About this page" aria-expanded={infoOpen} onclick={() => (infoOpen = !infoOpen)}>
@@ -448,6 +450,10 @@
 								{view.author}
 							{/if}
 						</dd>
+						{#if view.updated}
+							<dt>Updated</dt>
+							<dd>{new Date(view.updated.time * 1000).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' })} by {view.updated.author}</dd>
+						{/if}
 						<dt>id</dt>
 						<dd>{@render copyable(view.id)}</dd>
 						<dt>File</dt>
