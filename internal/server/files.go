@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
 	"nitka/internal/files"
@@ -190,6 +191,11 @@ func (s *Server) setFileSettings(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	detail := "off"
+	if in.TTLDays != nil {
+		detail = strconv.Itoa(*in.TTLDays)
+	}
+	s.note(r, "", "settings.files", "", detail)
 	writeJSON(w, http.StatusOK, map[string]any{"ttl_days": in.TTLDays})
 }
 
@@ -219,6 +225,9 @@ func (s *Server) deleteOrphans(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		deleted++
+	}
+	if deleted > 0 {
+		s.note(r, "", "files.delete_unused", "", strconv.Itoa(deleted))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": deleted})
 }
@@ -266,6 +275,7 @@ func (s *Server) deleteFile(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "file.delete", f.Name, "")
 	writeJSON(w, http.StatusOK, map[string]any{})
 }
 

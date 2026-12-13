@@ -107,6 +107,7 @@ func New(space *core.Space, st *store.Store, ui fs.FS, log *slog.Logger) (*Serve
 	s.routesStorage()
 	s.routesBackups()
 	s.routesTwoFactor()
+	s.routesAudit()
 	mcpH := s.mcpHandler()
 	for _, m := range []string{"GET", "POST", "DELETE"} {
 		s.mux.Handle(m+" /mcp", mcpH)
@@ -324,6 +325,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, u.Login, "member.join", "", u.Role)
 	if err := s.startSession(w, r, u); err != nil {
 		s.fail(w, err)
 		return

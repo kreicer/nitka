@@ -101,7 +101,15 @@ func (s *Server) createKey(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "key.create", name, access(in.CanWrite))
 	writeJSON(w, http.StatusOK, map[string]any{"key": k, "token": token})
+}
+
+func access(canWrite bool) string {
+	if canWrite {
+		return "write"
+	}
+	return "read"
 }
 
 func (s *Server) checkKeyName(w http.ResponseWriter, name string, names []string) bool {
@@ -178,6 +186,7 @@ func (s *Server) rotateKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "key not found")
 		return
 	}
+	s.note(r, "", "key.rotate", k.Name, access(k.CanWrite))
 	writeJSON(w, http.StatusOK, map[string]any{"key": k, "token": token})
 }
 
@@ -186,14 +195,15 @@ func (s *Server) deleteKey(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ok, err := store.DeleteKey(r.Context(), s.store.DB(), s.space.ID, userOf(r).ID, id)
+	name, err := store.DeleteKey(r.Context(), s.store.DB(), s.space.ID, userOf(r).ID, id)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	if !ok {
+	if name == "" {
 		writeError(w, http.StatusNotFound, "key not found")
 		return
 	}
+	s.note(r, "", "key.revoke", name, "")
 	writeJSON(w, http.StatusOK, map[string]any{})
 }

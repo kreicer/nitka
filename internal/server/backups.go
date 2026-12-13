@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"time"
@@ -113,6 +114,11 @@ func (s *Server) setBackups(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	detail := in.Schedule
+	if in.Schedule != store.BackupOff {
+		detail = fmt.Sprintf("%s at %02d:00, keep %d", in.Schedule, in.Hour, in.Keep)
+	}
+	s.note(r, "", "backups.set", "", detail)
 	s.sendBackups(w, r)
 }
 
@@ -129,5 +135,6 @@ func (s *Server) runBackup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "a backup is being made already")
 		return
 	}
+	s.note(r, "", "backups.run", "", "")
 	s.sendBackups(w, r)
 }

@@ -39,9 +39,14 @@ func ListKeys(ctx context.Context, db DB, space, userID int64) ([]APIKey, error)
 }
 
 // DeleteKey revokes a key of the user; it reports whether there was one.
-func DeleteKey(ctx context.Context, db DB, space, userID, id int64) (bool, error) {
-	tag, err := db.Exec(ctx, `DELETE FROM api_keys WHERE space_id = $1 AND user_id = $2 AND id = $3`, space, userID, id)
-	return tag.RowsAffected() > 0, err
+// DeleteKey deletes a key of the user and returns its name, or "" if there was none.
+func DeleteKey(ctx context.Context, db DB, space, userID, id int64) (string, error) {
+	var name string
+	err := db.QueryRow(ctx, `DELETE FROM api_keys WHERE space_id = $1 AND user_id = $2 AND id = $3 RETURNING name`, space, userID, id).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
 }
 
 // RenameKey renames a key of the user; it reports whether there was one.

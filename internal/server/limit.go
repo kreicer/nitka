@@ -55,7 +55,8 @@ func (f *failures) locked(key string) time.Duration {
 	return 0
 }
 
-func (f *failures) fail(key string) {
+// fail counts a failure and reports whether it locked the key.
+func (f *failures) fail(key string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	now := f.now()
@@ -69,8 +70,11 @@ func (f *failures) fail(key string) {
 	}
 	c.n++
 	if c.n >= f.max {
+		locked := c.until.Before(now)
 		c.until = now.Add(f.window)
+		return locked
 	}
+	return false
 }
 
 func (f *failures) reset(key string) {
@@ -150,9 +154,11 @@ func (s *Server) tooMany(w http.ResponseWriter, r *http.Request, login string) b
 
 func (s *Server) failed(r *http.Request, login string) {
 	ip := s.clientIP(r)
-	s.ipFails.fail(ip)
-	if login != "" {
-		s.loginFails.fail(loginKey(login, ip))
+	if s.ipFails.fail(ip) {
+		s.note(r, "", "sign_in.locked_ip", "", "")
+	}
+	if login != "" && s.loginFails.fail(loginKey(login, ip)) {
+		s.note(r, "", "sign_in.locked", login, "")
 	}
 }
 

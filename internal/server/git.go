@@ -135,6 +135,7 @@ func (s *Server) setGit(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "git.set", url, "")
 	s.sendGit(w, r)
 }
 
@@ -146,6 +147,7 @@ func (s *Server) turnOffGit(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "git.off", "", "")
 	s.sendGit(w, r)
 }
 
@@ -158,6 +160,7 @@ func (s *Server) newGitKey(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "git.key", "", "")
 	s.sendGit(w, r)
 }
 

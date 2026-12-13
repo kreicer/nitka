@@ -11,7 +11,8 @@
 		['/manage/files', 'Files'],
 		['/manage/storage', 'Storage'],
 		['/manage/git', 'Git'],
-		['/manage/backups', 'Backups']
+		['/manage/backups', 'Backups'],
+		['/manage/log', 'Log']
 	]}>
 	{#if session.user?.role === 'admin'}
 		{@render children()}

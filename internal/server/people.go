@@ -88,6 +88,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "account.password", "", "")
 	if err := s.startSession(w, r, u); err != nil {
 		s.fail(w, err)
 		return
@@ -133,6 +134,7 @@ func (s *Server) changeLogin(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, login, "account.login", "", u.Login)
 	writeJSON(w, http.StatusOK, map[string]any{"user": userJSON{login, u.Role}})
 }
 
@@ -209,6 +211,7 @@ func (s *Server) setRole(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
+	old := u.Role
 	err := s.store.Tx(r.Context(), func(db store.DB) error { return store.SetRole(r.Context(), db, s.space.ID, u, in.Role) })
 	if errors.Is(err, store.ErrLastAdmin) {
 		writeError(w, http.StatusBadRequest, "the wiki needs at least one admin")
@@ -217,6 +220,9 @@ func (s *Server) setRole(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.fail(w, err)
 		return
+	}
+	if old != in.Role {
+		s.note(r, "", "member.role", u.Login, old+" → "+in.Role)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{})
 }
@@ -245,6 +251,7 @@ func (s *Server) removeMember(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "member.remove", u.Login, "")
 	writeJSON(w, http.StatusOK, map[string]any{})
 }
 
@@ -258,6 +265,7 @@ func (s *Server) resetLink(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "member.password_link", u.Login, "")
 	writeJSON(w, http.StatusOK, map[string]any{"path": path, "expires": time.Now().Add(resetTTL)})
 }
 
@@ -293,6 +301,7 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "invite.create", "", in.Role)
 	writeJSON(w, http.StatusOK, map[string]any{"path": "/invite/" + token})
 }
 
@@ -311,6 +320,7 @@ func (s *Server) deleteInvite(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "invite not found")
 		return
 	}
+	s.note(r, "", "invite.revoke", "", "")
 	writeJSON(w, http.StatusOK, map[string]any{})
 }
 
@@ -363,6 +373,7 @@ func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, deadLink)
 		return
 	}
+	s.note(r, u.Login, "member.join", "", u.Role)
 	if err := s.startSession(w, r, u); err != nil {
 		s.fail(w, err)
 		return
@@ -401,6 +412,7 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, deadLink)
 		return
 	}
+	s.note(r, u.Login, "account.password_reset", "", "")
 	s.signIn(w, r, u)
 }
 

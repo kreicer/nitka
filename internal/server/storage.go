@@ -219,6 +219,7 @@ func (s *Server) setStorage(w http.ResponseWriter, r *http.Request) {
 		}
 		s.blobs.Set(b)
 	}
+	s.note(r, "", "storage.set", st.URL+"/"+st.Bucket, "")
 	s.sendStorage(w, r)
 }
 
@@ -235,6 +236,7 @@ func (s *Server) forgetStorage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "the external storage is in use or files are being moved")
 		return
 	}
+	s.note(r, "", "storage.forget", "", "")
 	s.sendStorage(w, r)
 }
 
@@ -285,6 +287,7 @@ func (s *Server) moveStorage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	go s.runMove()
+	s.note(r, "", "storage.move", "", in.To)
 	s.sendStorage(w, r)
 }
 

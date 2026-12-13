@@ -197,6 +197,7 @@ func (s *Server) enableTwoFactor(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "account.2fa_on", "", "")
 	writeJSON(w, http.StatusOK, map[string]any{"codes": codes})
 }
 
@@ -246,6 +247,7 @@ func (s *Server) disableTwoFactor(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "account.2fa_off", "", "")
 	writeJSON(w, http.StatusOK, map[string]any{})
 }
 
@@ -259,6 +261,7 @@ func (s *Server) newBackupCodes(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "account.backup_codes", "", "")
 	writeJSON(w, http.StatusOK, map[string]any{"codes": codes})
 }
 
@@ -277,6 +280,7 @@ func (s *Server) resetTwoFactor(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.note(r, "", "member.reset_2fa", u.Login, "")
 	writeJSON(w, http.StatusOK, map[string]any{})
 }
 
@@ -305,6 +309,11 @@ func (s *Server) setRequirement(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	detail := "optional"
+	if in.Required {
+		detail = "required"
+	}
+	s.note(r, "", "settings.2fa", "", detail)
 	writeJSON(w, http.StatusOK, map[string]any{"required": in.Required})
 }
 

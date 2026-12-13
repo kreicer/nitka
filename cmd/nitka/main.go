@@ -220,6 +220,9 @@ func setupFiles(ctx context.Context, h *server.Server, builtin files.Blobs, log 
 			if err := h.CollectFiles(ctx); err != nil && ctx.Err() == nil {
 				log.Error("collect files", "err", err)
 			}
+			if err := h.PruneAudit(ctx); err != nil && ctx.Err() == nil {
+				log.Error("prune audit log", "err", err)
+			}
 			select {
 			case <-ctx.Done():
 				return
@@ -247,6 +250,9 @@ func resetPassword(ctx context.Context, login string) error {
 	}
 	path, err := server.NewResetLink(ctx, s.Store, s.ID, u.ID, 0)
 	if err != nil {
+		return err
+	}
+	if err := store.AddAudit(ctx, s.Store.DB(), s.ID, store.AuditEntry{Action: "member.password_link", Target: u.Login, Detail: "command line"}); err != nil {
 		return err
 	}
 	if base := strings.TrimRight(os.Getenv("NITKA_URL"), "/"); base != "" {
