@@ -3,6 +3,10 @@
 	import { loadSession, session } from './session.svelte';
 	import Check from 'phosphor-svelte/lib/CheckIcon';
 	import Copy from 'phosphor-svelte/lib/CopyIcon';
+	import LockKey from 'phosphor-svelte/lib/LockKeyIcon';
+	import Plus from 'phosphor-svelte/lib/PlusIcon';
+	import Trash from 'phosphor-svelte/lib/TrashIcon';
+	import UserMinus from 'phosphor-svelte/lib/UserMinusIcon';
 
 	let members = $state<Member[]>([]);
 	let invites = $state<Invite[]>([]);
@@ -99,8 +103,8 @@
 					<select value={m.role} aria-label="Role of {m.login}" onchange={(e) => setRole(m, e.currentTarget.value as Role)}>
 						{#each roles as r (r)}<option value={r}>{r}</option>{/each}
 					</select>
-					<button class="small" title="A one-time link to set a new password, valid for 24 hours" onclick={() => reset(m)}>Password link</button>
-					<button class="small danger" disabled={m.login === me} title={m.login === me ? 'You cannot remove yourself' : ''} onclick={() => remove(m)}>Remove</button>
+					<button class="row-action" title="Password reset link, valid 24 hours" aria-label="Password link for {m.login}" onclick={() => reset(m)}><LockKey size={16} /></button>
+					<button class="row-action danger" disabled={m.login === me} title={m.login === me ? 'You cannot remove yourself' : 'Remove'} aria-label="Remove {m.login}" onclick={() => remove(m)}><UserMinus size={16} /></button>
 				</div>
 				{#if fresh?.for === m.login}{@render link(`It lets ${m.login} set a new password once, within 24 hours.`)}{/if}
 			</li>
@@ -108,11 +112,11 @@
 	</ul>
 
 	<h3>Invite</h3>
-	<div class="invite">
+	<div class="add-row">
 		<select bind:value={role} aria-label="Role of the new member">
 			{#each roles as r (r)}<option value={r}>{r} — {roleHint[r]}</option>{/each}
 		</select>
-		<button onclick={invite}>Create invite link</button>
+		<button title="Create invite link" aria-label="Create invite link" onclick={invite}><Plus size={16} /></button>
 	</div>
 	{#if fresh?.for === 'invite'}{@render link('It works once, within 7 days. No email is sent.')}{/if}
 
@@ -123,7 +127,7 @@
 					<div class="row">
 						<span class="login muted">Invite as {i.role}</span>
 						<span class="muted small">created {date(i.created)}, expires {date(i.expires)}</span>
-						<button class="small" onclick={() => revoke(i)}>Revoke</button>
+						<button class="row-action danger" title="Revoke" aria-label="Revoke the invite" onclick={() => revoke(i)}><Trash size={16} /></button>
 					</div>
 				</li>
 			{/each}
@@ -170,29 +174,10 @@
 		font-size: 0.85rem;
 	}
 
-	button.small,
 	.row select {
 		font-size: 0.8rem;
 		padding-top: 0.1rem;
 		padding-bottom: 0.1rem;
-	}
-
-	button.small {
-		padding-left: 0.5rem;
-		padding-right: 0.5rem;
-	}
-
-	.danger:not(:disabled) {
-		color: var(--accent);
-	}
-
-	.invite {
-		display: flex;
-		gap: 0.5rem;
-	}
-
-	.invite select {
-		flex: 1;
 	}
 
 	.fresh {

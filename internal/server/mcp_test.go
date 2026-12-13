@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -119,6 +120,35 @@ func TestMCPReadsWithKeyAndWarnsAboutOutdatedPages(t *testing.T) {
 		t.Fatalf("list_people: %s", out)
 	}
 	cs.Close()
+
+	// A key made without a name gets one; it can be renamed, but not to a taken name.
+	code, v = e.do(web, "POST", "/api/v1/keys", `{}`)
+	other := v["key"].(map[string]any)
+	if code != 200 || !regexp.MustCompile(`^key-[a-z2-7]{4}$`).MatchString(other["name"].(string)) {
+		t.Fatalf("key without a name %d %v", code, v)
+	}
+	otherPath := "/api/v1/keys/" + jsonNumber(other["id"].(float64))
+	if code, _ := e.do(web, "POST", otherPath+"/rename", `{"name":"Cursor"}`); code != 409 {
+		t.Fatalf("rename to a taken name %d", code)
+	}
+	if code, _ := e.do(web, "POST", otherPath+"/rename", `{"name":"Claude"}`); code != 200 {
+		t.Fatalf("rename %d", code)
+	}
+
+	// Rotating keeps the key and replaces its token.
+	code, v = e.do(web, "POST", "/api/v1/keys/"+jsonNumber(keyID)+"/rotate", `{}`)
+	if code != 200 || v["key"].(map[string]any)["name"] != "Cursor" || v["token"] == token {
+		t.Fatalf("rotate %d %v", code, v)
+	}
+	if _, err := e.mcpSession(token); err == nil {
+		t.Fatal("the old token works after rotation")
+	}
+	token = v["token"].(string)
+	if cs, err := e.mcpSession(token); err != nil {
+		t.Fatalf("the new token: %v", err)
+	} else {
+		cs.Close()
+	}
 
 	if code, _ := e.do(web, "POST", "/api/v1/keys/"+jsonNumber(keyID)+"/delete", `{}`); code != 200 {
 		t.Fatalf("revoke %d", code)

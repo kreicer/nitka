@@ -226,6 +226,41 @@ button.inline-action:hover:not(:disabled) {
 	color: var(--accent);
 }
 
+/* Actions at the end of a list row; .danger takes something away and comes last. */
+button.row-action {
+	display: inline-flex;
+	padding: 0.3rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	color: var(--muted);
+	background: none;
+}
+
+button.row-action:hover:not(:disabled) {
+	color: var(--fg);
+	background: var(--soft);
+}
+
+button.row-action.danger:not(:disabled) {
+	color: var(--accent);
+}
+
+/* Making something new: a choice of what it may do and a + button. */
+.add-row {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.add-row select {
+	flex: 1;
+}
+
+.add-row button {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.35rem 0.6rem;
+}
+
 .inline .count {
 	font-size: 0.75rem;
 	color: var(--muted);

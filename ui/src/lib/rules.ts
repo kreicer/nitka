@@ -24,12 +24,4 @@ export function passwordRules(password: string, confirm?: string): Rule[] {
 	return rules;
 }
 
-export function keyNameRules(name: string, taken: string[]): Rule[] {
-	const v = name.trim();
-	return [
-		{ text: 'From 1 to 64 characters, any letters and signs', ok: chars(v) >= 1 && chars(v) <= 64 },
-		{ text: 'Not used by another of your keys', ok: !taken.includes(v) }
-	];
-}
-
 export const valid = (rules: Rule[]) => rules.every((r) => r.ok);

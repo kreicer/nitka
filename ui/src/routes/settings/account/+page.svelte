@@ -49,7 +49,7 @@
 		<label>
 			Name
 			<span class="inline">
-				<input bind:value={profile.name} maxlength="80" autocomplete="name" placeholder="Anna Petrova" />
+				<input bind:value={profile.name} maxlength="80" autocomplete="name" placeholder="Your name" />
 				<SaveButton show={changed('name')} done={done === 'name'} />
 			</span>
 		</label>

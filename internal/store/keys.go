@@ -44,6 +44,27 @@ func DeleteKey(ctx context.Context, db DB, space, userID, id int64) (bool, error
 	return tag.RowsAffected() > 0, err
 }
 
+// RenameKey renames a key of the user; it reports whether there was one.
+func RenameKey(ctx context.Context, db DB, space, userID, id int64, name string) (bool, error) {
+	tag, err := db.Exec(ctx, `UPDATE api_keys SET name = $4 WHERE space_id = $1 AND user_id = $2 AND id = $3`, space, userID, id, name)
+	return tag.RowsAffected() > 0, err
+}
+
+// RotateKey gives a key of the user a new token; the old one stops working.
+// It returns nil if the user has no such key.
+func RotateKey(ctx context.Context, db DB, space, userID, id int64, tokenHash string) (*APIKey, error) {
+	var k APIKey
+	err := db.QueryRow(ctx, `
+		UPDATE api_keys SET token_hash = $4, last_used_at = NULL
+		WHERE space_id = $1 AND user_id = $2 AND id = $3
+		RETURNING id, name, can_write, created_at, last_used_at`, space, userID, id, tokenHash).
+		Scan(&k.ID, &k.Name, &k.CanWrite, &k.Created, &k.LastUsed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &k, err
+}
+
 // KeyUser returns the key and the member behind it and notes that the key was
 // used, or nil.
 func KeyUser(ctx context.Context, db DB, tokenHash string) (*User, *APIKey, int64, error) {
