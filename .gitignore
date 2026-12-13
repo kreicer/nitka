@@ -1,5 +1,5 @@
-data/
-bin/
-internal/web/dist/app/
-backups/
+/data/
+/bin/
+/internal/web/dist/app/
+/backups/
 .env
