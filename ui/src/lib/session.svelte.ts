@@ -4,6 +4,8 @@ export const session = $state({
 	loaded: false,
 	needsSetup: false,
 	user: null as User | null,
+	// The wiki requires two-factor sign-in and this user has it off.
+	twoFactorDue: false,
 	searchOpen: false,
 	newPageOpen: false,
 	panelOpen: false,
@@ -12,8 +14,9 @@ export const session = $state({
 });
 
 export async function loadSession() {
-	const s = await get<{ needs_setup: boolean; user: User | null }>('/auth/state');
+	const s = await get<{ needs_setup: boolean; user: User | null; two_factor_due?: boolean }>('/auth/state');
 	session.needsSetup = s.needs_setup;
 	session.user = s.user;
+	session.twoFactorDue = !!s.two_factor_due;
 	session.loaded = true;
 }

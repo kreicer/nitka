@@ -106,6 +106,7 @@ func New(space *core.Space, st *store.Store, ui fs.FS, log *slog.Logger) (*Serve
 	s.routesGit()
 	s.routesStorage()
 	s.routesBackups()
+	s.routesTwoFactor()
 	mcpH := s.mcpHandler()
 	for _, m := range []string{"GET", "POST", "DELETE"} {
 		s.mux.Handle(m+" /mcp", mcpH)
@@ -207,7 +208,24 @@ func (s *Server) currentUser(r *http.Request) (*store.User, error) {
 	return u, nil
 }
 
+// member wraps handlers for signed-in members. When the wiki requires
+// two-factor sign-in, a member without it may only turn it on.
 func (s *Server) member(h http.HandlerFunc) http.HandlerFunc {
+	return s.signedIn(func(w http.ResponseWriter, r *http.Request) {
+		due, err := s.due(r.Context(), userOf(r))
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		if due {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "turn on two-factor sign-in first", "reason": "2fa_required"})
+			return
+		}
+		h(w, r)
+	})
+}
+
+func (s *Server) signedIn(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u, err := s.currentUser(r)
 		if err != nil {
@@ -235,7 +253,13 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 	}
 	res := map[string]any{"needs_setup": !has, "user": nil}
 	if u != nil {
-		res["user"] = userJSON{u.Login, u.Role}
+		due, err := s.due(r.Context(), u)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		res["user"] = map[string]any{"login": u.Login, "role": u.Role, "two_factor": u.TwoFactor}
+		res["two_factor_due"] = due
 	}
 	writeJSON(w, http.StatusOK, res)
 }
@@ -329,12 +353,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "wrong login or password")
 		return
 	}
-	s.loginFails.reset(loginKey(c.Login, s.clientIP(r)))
-	if err := s.startSession(w, r, u); err != nil {
-		s.fail(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"user": userJSON{u.Login, u.Role}})
+	s.signIn(w, r, u)
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {

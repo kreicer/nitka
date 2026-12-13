@@ -24,6 +24,8 @@ type Member struct {
 	Role   string    `json:"role"`
 	Joined time.Time `json:"joined"`
 	Pages  int       `json:"pages"`
+	// TwoFactor is on when the member signs in with a code from an app.
+	TwoFactor bool `json:"two_factor"`
 	Profile
 }
 
@@ -41,7 +43,7 @@ func ListMembers(ctx context.Context, db DB, space int64) ([]Member, error) {
 	rows, err := db.Query(ctx, `
 		SELECT u.id, u.login, m.role, u.created_at,
 			(SELECT count(*) FROM pages p WHERE p.space_id = m.space_id AND p.author = u.login),
-			u.name, u.job, u.about
+			u.totp_secret IS NOT NULL, u.name, u.job, u.about
 		FROM memberships m JOIN users u ON u.id = m.user_id
 		WHERE m.space_id = $1 ORDER BY u.login`, space)
 	if err != nil {
@@ -49,7 +51,7 @@ func ListMembers(ctx context.Context, db DB, space int64) ([]Member, error) {
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Member, error) {
 		var m Member
-		err := r.Scan(&m.ID, &m.Login, &m.Role, &m.Joined, &m.Pages, &m.Name, &m.Job, &m.About)
+		err := r.Scan(&m.ID, &m.Login, &m.Role, &m.Joined, &m.Pages, &m.TwoFactor, &m.Name, &m.Job, &m.About)
 		return m, err
 	})
 }
@@ -58,9 +60,9 @@ func ListMembers(ctx context.Context, db DB, space int64) ([]Member, error) {
 func MemberByID(ctx context.Context, db DB, space, id int64) (*User, error) {
 	var u User
 	err := db.QueryRow(ctx, `
-		SELECT u.id, u.login, m.role FROM users u
+		SELECT u.id, u.login, m.role, u.totp_secret IS NOT NULL FROM users u
 		JOIN memberships m ON m.user_id = u.id AND m.space_id = $1
-		WHERE u.id = $2`, space, id).Scan(&u.ID, &u.Login, &u.Role)
+		WHERE u.id = $2`, space, id).Scan(&u.ID, &u.Login, &u.Role, &u.TwoFactor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

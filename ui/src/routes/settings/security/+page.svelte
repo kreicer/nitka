@@ -2,8 +2,9 @@
 	import { post, type User } from '#lib/api.ts';
 	import Rules from '#lib/Rules.svelte';
 	import SaveButton from '#lib/SaveButton.svelte';
+	import TwoFactor from '#lib/TwoFactor.svelte';
 	import { loginRules, passwordRules, valid } from '#lib/rules.ts';
-	import { session } from '#lib/session.svelte.ts';
+	import { loadSession, session } from '#lib/session.svelte.ts';
 
 	let login = $state(session.user!.login);
 	let loginError = $state('');
@@ -108,6 +109,8 @@
 		</div>
 		{#if passwordError}<p class="error">{passwordError}</p>{/if}
 	</form>
+
+	<TwoFactor onchange={loadSession} />
 </div>
 
 <style>

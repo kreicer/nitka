@@ -3,7 +3,7 @@
 	import { get, post, type User } from './api';
 	import Rules from './Rules.svelte';
 	import { loginRules, passwordRules, valid } from './rules';
-	import { session } from './session.svelte';
+	import { loadSession } from './session.svelte';
 
 	let { mode, token = '' }: { mode: 'login' | 'setup' | 'invite' | 'reset'; token?: string } = $props();
 
@@ -13,6 +13,9 @@
 	let busy = $state(false);
 	let link = $state<{ kind: string; role: string; login: string } | null>(null);
 	let dead = $state('');
+	// The password is right and the server waits for the second factor.
+	let challenge = $state('');
+	let code = $state('');
 
 	let confirm = $state('');
 	const newPassword = $derived(mode !== 'login');
@@ -40,15 +43,20 @@
 		busy = true;
 		error = '';
 		try {
-			const [path, body] = {
-				login: ['/auth/login', { login, password }],
-				setup: ['/auth/register', { token, login, password }],
-				invite: ['/auth/invite', { token, login, password }],
-				reset: ['/auth/reset', { token, password }]
-			}[mode] as [string, object];
-			const res = await post<{ user: User }>(path, body);
-			session.user = res.user;
-			session.needsSetup = false;
+			const [path, body] = challenge
+				? ['/auth/code', { challenge, code }]
+				: ({
+						login: ['/auth/login', { login, password }],
+						setup: ['/auth/register', { token, login, password }],
+						invite: ['/auth/invite', { token, login, password }],
+						reset: ['/auth/reset', { token, password }]
+					}[mode] as [string, object]);
+			const res = await post<{ user?: User; challenge?: string }>(path, body);
+			if (res.challenge) {
+				challenge = res.challenge;
+				return;
+			}
+			await loadSession();
 			goto('/', { replaceState: true });
 		} catch (err) {
 			error = (err as Error).message;
@@ -63,6 +71,15 @@
 	{#if dead}
 		<p class="error">{dead[0].toUpperCase() + dead.slice(1)}</p>
 		<a href="/login">Sign in</a>
+	{:else if challenge}
+		<p class="muted">Enter the code from your authenticator app, or a backup code.</p>
+		<label>
+			Code
+			<!-- svelte-ignore a11y_autofocus -->
+			<input bind:value={code} autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required autofocus />
+		</label>
+		{#if error}<p class="error">{error}</p>{/if}
+		<button class="primary" disabled={busy || !code.trim()}>Sign in</button>
 	{:else if (mode === 'invite' || mode === 'reset') && !link}
 		<p class="muted">Checking the link…</p>
 	{:else}

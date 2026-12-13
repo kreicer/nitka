@@ -25,6 +25,7 @@ type User struct {
 	Login        string
 	PasswordHash string
 	Role         string
+	TwoFactor    bool
 }
 
 // RegisterFirstAdmin creates the first user of a space as its admin. It fails
@@ -68,9 +69,9 @@ func HasMembers(ctx context.Context, db DB, space int64) (bool, error) {
 func MemberByLogin(ctx context.Context, db DB, space int64, login string) (*User, error) {
 	var u User
 	err := db.QueryRow(ctx, `
-		SELECT u.id, u.login, u.password_hash, m.role FROM users u
+		SELECT u.id, u.login, u.password_hash, m.role, u.totp_secret IS NOT NULL FROM users u
 		JOIN memberships m ON m.user_id = u.id AND m.space_id = $1
-		WHERE u.login = $2`, space, login).Scan(&u.ID, &u.Login, &u.PasswordHash, &u.Role)
+		WHERE u.login = $2`, space, login).Scan(&u.ID, &u.Login, &u.PasswordHash, &u.Role, &u.TwoFactor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -89,10 +90,10 @@ func SessionUser(ctx context.Context, db DB, tokenHash string) (*User, int64, er
 	var u User
 	var space int64
 	err := db.QueryRow(ctx, `
-		SELECT u.id, u.login, m.role, s.space_id FROM sessions s
+		SELECT u.id, u.login, m.role, u.totp_secret IS NOT NULL, s.space_id FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		JOIN memberships m ON m.user_id = u.id AND m.space_id = s.space_id
-		WHERE s.token_hash = $1 AND s.expires_at > now()`, tokenHash).Scan(&u.ID, &u.Login, &u.Role, &space)
+		WHERE s.token_hash = $1 AND s.expires_at > now()`, tokenHash).Scan(&u.ID, &u.Login, &u.Role, &u.TwoFactor, &space)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, 0, nil
 	}

@@ -18,6 +18,7 @@ import (
 	"nitka/internal/files"
 	"nitka/internal/gitrepo"
 	"nitka/internal/page"
+	"nitka/internal/secret"
 	"nitka/internal/store"
 )
 
@@ -60,6 +61,11 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	h.SetFiles(files.Dir(t.TempDir()), 1<<20)
+	box, err := secret.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.SetBox(box)
 	srv := httptest.NewTLSServer(h)
 	t.Cleanup(srv.Close)
 	return &env{t: t, space: space, srv: srv, h: h, login: "u" + strings.ToLower(page.NewID())}

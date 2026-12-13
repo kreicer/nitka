@@ -2,6 +2,7 @@
 	import '#lib/app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import Corner from '#lib/Corner.svelte';
+	import TwoFactorGate from '#lib/TwoFactorGate.svelte';
 	import { loadSession, session } from '#lib/session.svelte.ts';
 	import { loadPages } from '#lib/wiki.svelte.ts';
 	import { goto } from '$app/navigation';
@@ -25,10 +26,13 @@
 		else if (session.user && publicPaths.includes(path)) goto('/', { replaceState: true });
 	});
 
+	// A member without two-factor sign-in, when the wiki requires it, sees only its setup.
+	const gated = $derived(!!session.user && session.twoFactorDue);
+
 	$effect(() => {
 		page.url.pathname;
 		session.changes;
-		if (session.user) loadPages();
+		if (session.user && !gated) loadPages();
 	});
 
 	function onkeydown(e: KeyboardEvent) {
@@ -47,12 +51,16 @@
 <svelte:window {onkeydown} />
 
 {#if session.loaded}
-	{#if session.user}
-		<Corner />
+	{#if gated}
+		<main><TwoFactorGate /></main>
+	{:else}
+		{#if session.user}
+			<Corner />
+		{/if}
+		<main class:signed-in={!!session.user}>
+			{@render children()}
+		</main>
 	{/if}
-	<main class:signed-in={!!session.user}>
-		{@render children()}
-	</main>
 {/if}
 
 <style>

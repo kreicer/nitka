@@ -401,11 +401,7 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, deadLink)
 		return
 	}
-	if err := s.startSession(w, r, u); err != nil {
-		s.fail(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"user": userJSON{u.Login, u.Role}})
+	s.signIn(w, r, u)
 }
 
 // setAuthor lets the author give the page away; anyone else needs to be an admin.

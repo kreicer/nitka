@@ -5,11 +5,14 @@
 	import Copy from 'phosphor-svelte/lib/CopyIcon';
 	import LockKey from 'phosphor-svelte/lib/LockKeyIcon';
 	import Plus from 'phosphor-svelte/lib/PlusIcon';
+	import ShieldCheck from 'phosphor-svelte/lib/ShieldCheckIcon';
+	import ShieldSlash from 'phosphor-svelte/lib/ShieldSlashIcon';
 	import Trash from 'phosphor-svelte/lib/TrashIcon';
 	import UserMinus from 'phosphor-svelte/lib/UserMinusIcon';
 
 	let members = $state<Member[]>([]);
 	let invites = $state<Invite[]>([]);
+	let required = $state(false);
 	let role = $state<Role>('editor');
 	// The one link just made: shown once, under the button or the member.
 	let fresh = $state<{ for: string; url: string } | null>(null);
@@ -25,9 +28,14 @@
 	const me = $derived(session.user!.login);
 
 	async function load() {
-		const [m, i] = await Promise.all([get<{ members: Member[] }>('/members'), get<{ invites: Invite[] }>('/invites')]);
+		const [m, i, r] = await Promise.all([
+			get<{ members: Member[] }>('/members'),
+			get<{ invites: Invite[] }>('/invites'),
+			get<{ required: boolean }>('/settings/2fa')
+		]);
 		members = m.members;
 		invites = i.invites;
+		required = r.required;
 	}
 	load();
 
@@ -65,6 +73,21 @@
 		act(() => post(`/members/${m.id}/delete`));
 	}
 
+	function resetTwoFactor(m: Member) {
+		if (!confirm(`Turn off two-factor sign-in for ${m.login}? They can turn it on again.`)) return;
+		act(() => post(`/members/${m.id}/reset-2fa`));
+	}
+
+	const without = $derived(members.filter((m) => !m.two_factor).length);
+
+	function require(on: boolean) {
+		if (on && without && !confirm(`Members without two-factor sign-in (${without}) will see only its setup until they turn it on.`)) {
+			load();
+			return;
+		}
+		act(() => post('/settings/2fa', { required: on }));
+	}
+
 	const revoke = (i: Invite) => act(() => post(`/invites/${i.id}/delete`));
 
 	async function copy(text: string) {
@@ -96,7 +119,7 @@
 			<li>
 				<div class="row">
 					<span class="login">
-						{m.login}{#if m.login === me}<span class="muted you">(you)</span>{/if}
+						{m.login}{#if m.two_factor}<span class="shield" title="Two-factor sign-in on"><ShieldCheck size={14} /></span>{/if}{#if m.login === me}<span class="muted you">(you)</span>{/if}
 						{#if m.name || m.job}<span class="muted small who">{[m.name, m.job].filter(Boolean).join(' · ')}</span>{/if}
 					</span>
 					<span class="muted small">{m.pages ? `${m.pages} ${m.pages === 1 ? 'page' : 'pages'}` : ''}</span>
@@ -104,6 +127,13 @@
 						{#each roles as r (r)}<option value={r}>{r}</option>{/each}
 					</select>
 					<button class="row-action" title="Password reset link, valid 24 hours" aria-label="Password link for {m.login}" onclick={() => reset(m)}><LockKey size={16} /></button>
+					<button
+						class="row-action"
+						disabled={!m.two_factor || m.login === me}
+						title={m.login === me ? 'Turn it off in your settings' : m.two_factor ? 'Turn off two-factor sign-in' : 'Two-factor sign-in is off'}
+						aria-label="Turn off two-factor sign-in for {m.login}"
+						onclick={() => resetTwoFactor(m)}><ShieldSlash size={16} /></button
+					>
 					<button class="row-action danger" disabled={m.login === me} title={m.login === me ? 'You cannot remove yourself' : 'Remove'} aria-label="Remove {m.login}" onclick={() => remove(m)}><UserMinus size={16} /></button>
 				</div>
 				{#if fresh?.for === m.login}{@render link(`It lets ${m.login} set a new password once, within 24 hours.`)}{/if}
@@ -133,6 +163,26 @@
 			{/each}
 		</ul>
 	{/if}
+
+	<h3>Two-factor sign-in</h3>
+	<div class="add-row">
+		{#key required}
+			<select
+				value={required ? 'on' : 'off'}
+				disabled={!session.user?.two_factor && !required}
+				aria-label="Two-factor sign-in"
+				onchange={(e) => require(e.currentTarget.value === 'on')}
+			>
+				<option value="off">Optional</option>
+				<option value="on">Required</option>
+			</select>
+		{/key}
+	</div>
+	{#if !session.user?.two_factor}
+		<p class="muted small note">Turn it on for yourself first, in <a href="/settings/security">Security</a>.</p>
+	{:else if required && without}
+		<p class="muted small note">{without} {without === 1 ? 'member has' : 'members have'} it off.</p>
+	{/if}
 </section>
 
 <style>
@@ -160,6 +210,17 @@
 
 	.login {
 		flex: 1;
+	}
+
+	.shield {
+		display: inline-flex;
+		margin-left: 0.3em;
+		vertical-align: -0.1em;
+		color: var(--muted);
+	}
+
+	.note {
+		margin: 0.4rem 0 0;
 	}
 
 	.you {

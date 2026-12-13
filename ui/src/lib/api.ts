@@ -62,7 +62,7 @@ export function formatSize(n: number): string {
 
 export type DomainStyle = { icon: string; color: string };
 
-export type User = { login: string; role: 'reader' | 'editor' | 'admin' };
+export type User = { login: string; role: 'reader' | 'editor' | 'admin'; two_factor?: boolean };
 
 export type PageRef = {
 	id: string;
@@ -148,7 +148,7 @@ export type Change = { commit: string; title_before: string; title_after: string
 
 export type Role = 'reader' | 'editor' | 'admin';
 export type Profile = { name: string; job: string; about: string };
-export type Member = { id: number; login: string; role: Role; joined: string; pages: number } & Profile;
+export type Member = { id: number; login: string; role: Role; joined: string; pages: number; two_factor: boolean } & Profile;
 export type Invite = { id: number; role: Role; created: string; expires: string };
 
 export type ApiKey = { id: number; name: string; can_write: boolean; created: string; last_used: string | null };
